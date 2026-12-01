@@ -2,23 +2,86 @@ import * as THREE from "three";
 import { ARC_R, CORNER, COURT_L, COURT_W, HOOPS } from "./courtgeom.js";
 import { paintMark } from "./marks.js";
 
+function addCrowd(scene) {
+  const seats = [];
+  for (const sign of [-1, 1]) {
+    for (let row = 0; row < 7; row++) {
+      const x = sign * (30.5 + row * 5.2);
+      const y = 2.15 + row * 1.85;
+      for (let z = 1.5; z < 92.5; z += 1.15) seats.push([x, y, z + (row % 2) * 0.25]);
+    }
+  }
+  for (const end of [0, 1]) {
+    const base = end === 0 ? -15 : COURT_L + 15;
+    for (let row = 0; row < 5; row++) {
+      const z = base + (end === 0 ? -1 : 1) * row * 4.6;
+      const y = 2.05 + row * 1.75;
+      for (let x = -38; x <= 38; x += 1.15) seats.push([x, y, z]);
+    }
+  }
+  const n = seats.length;
+  const bodies = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.7, 1.05, 0.42),
+    new THREE.MeshStandardMaterial({ roughness: 0.75 }),
+    n
+  );
+  const heads = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.26, 8, 6),
+    new THREE.MeshStandardMaterial({ roughness: 0.65 }),
+    n
+  );
+  const shirts = [0x0e4f58, 0x7a2430, 0x1b3a62, 0x243628, 0x3d3422, 0x141820, 0x5a4030, 0x12343a];
+  const skins = [0xd7a882, 0x8d5a3c, 0xc48a62, 0x4a2c22, 0xf0d0b0, 0x6b3a2a, 0xe8c4a4];
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = seats[i];
+    const h = 0.85 + (i % 5) * 0.05;
+    dummy.position.set(x, y, z);
+    dummy.scale.set(0.9 + (i % 3) * 0.06, h, 1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix);
+    bodies.setColorAt(i, new THREE.Color(shirts[i % shirts.length]));
+    dummy.position.set(x, y + 0.62 * h, z);
+    dummy.scale.setScalar(0.85 + (i % 4) * 0.06);
+    dummy.updateMatrix();
+    heads.setMatrixAt(i, dummy.matrix);
+    heads.setColorAt(i, new THREE.Color(skins[i % skins.length]));
+  }
+  scene.add(bodies);
+  scene.add(heads);
+}
+
 function crowdTexture() {
   const c = document.createElement("canvas");
-  c.width = 256;
+  c.width = 512;
   c.height = 128;
   const g = c.getContext("2d");
-  g.fillStyle = "#10131a";
-  g.fillRect(0, 0, 256, 128);
-  const colors = ["#16343a", "#3a2226", "#1c3048", "#2c2616", "#14281f", "#0e1218", "#4a3820", "#243044", "#5a3030"];
-  for (let y = 3; y < 128; y += 6) {
-    for (let x = 2; x < 256; x += 5) {
-      g.fillStyle = colors[(x * 3 + y * 7) % colors.length];
-      g.fillRect(x, y, 3, 4);
+  g.fillStyle = "#141820";
+  g.fillRect(0, 0, 512, 128);
+  const shirts = ["#0e4f58", "#7a2430", "#1b3a62", "#243628", "#3d3422", "#10141c", "#5a4030", "#12343a", "#4a3048"];
+  const skins = ["#e0b090", "#8d5a3c", "#c48a62", "#4a2c22", "#f0d0b0", "#6b3a2a"];
+  const cols = 16;
+  const rows = 3;
+  const cw = 512 / cols;
+  const rh = 128 / rows;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x = col * cw + (row % 2) * 6;
+      const y = row * rh;
+      const shirt = shirts[(col * 3 + row) % shirts.length];
+      const skin = skins[(col + row * 2) % skins.length];
+      g.fillStyle = shirt;
+      g.fillRect(x + 6, y + rh * 0.42, cw - 14, rh * 0.5);
+      g.fillStyle = skin;
+      g.beginPath();
+      g.arc(x + cw / 2, y + rh * 0.28, rh * 0.2, 0, Math.PI * 2);
+      g.fill();
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 3);
+  tex.repeat.set(3, 1);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -375,6 +438,7 @@ export function createWorld(canvas) {
   scene.add(logo);
 
   const crowdMat = new THREE.MeshStandardMaterial({ map: crowdTexture(), roughness: 0.9 });
+  addCrowd(scene);
   function bleachers(sign) {
     for (let i = 0; i < 6; i++) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.3, 112), crowdMat);

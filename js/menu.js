@@ -142,8 +142,8 @@ export class MenuMode {
     game.ball.update(dt);
     const s = this.actor.pos;
     game.world.frameCamera(
-      { x: s.x + 12, y: 12, z: s.z + 20 },
-      { x: HOOP.x, y: 8, z: HOOP.z },
+      { x: s.x + 6, y: 6.2, z: s.z + 11 },
+      { x: s.x * 0.4, y: 5.2, z: s.z - 6 },
       dt,
       false
     );
