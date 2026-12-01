@@ -42,6 +42,7 @@ export function startGame(canvas) {
     audio.startCrowd();
   };
   window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("touchstart", unlock, { passive: true });
   window.addEventListener("keydown", unlock);
 
   let last = performance.now();
