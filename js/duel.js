@@ -19,7 +19,7 @@ import {
 import { tickMeter } from "./rating.js";
 import { wishFromCamera } from "./world.js";
 import { outcomeLabel } from "./rating.js";
-import { celeName, offenseButtons, pressedOffense, startCele, trySkill } from "./moves.js";
+import { LOADOUT_MAX, applyLoadoutToggle, celeName, loadLoadout, loadoutCanStart, offenseButtons, pressedOffense, saveLoadout, skillKeyLegend, startCele, trySkill } from "./moves.js";
 
 const HOOP = HOOPS[0];
 
@@ -79,8 +79,49 @@ export class DuelMode {
         this.showSelect();
         this.poseSelect();
       },
-      onStart: () => this.begin(),
+      onStart: () => this.openLoadout(),
       onBack: () => this.game.goMenu(),
+    });
+  }
+
+  openLoadout() {
+    this.phase = "loadout";
+    if (!this.loadout) this.loadout = loadLoadout();
+    this.paintLoadout();
+  }
+
+  paintLoadout(warn = false) {
+    const count = this.loadout.length;
+    const note =
+      count > LOADOUT_MAX
+        ? "Pick at most 4 skill moves."
+        : count === 0
+          ? "None equipped. You can still dunk, shoot, steal, and block."
+          : count >= LOADOUT_MAX
+            ? "Bag is full. Tap an equipped move to free a slot."
+            : "Tap a move to add or remove it. Fewer than 4 is fine.";
+    this.game.ui.showLoadout({
+      confirmLabel: "Tip off",
+      selected: this.loadout,
+      note,
+      warn: warn || count > LOADOUT_MAX,
+      onToggle: (id) => {
+        const result = applyLoadoutToggle(this.loadout, id);
+        this.loadout = result.ids;
+        this.paintLoadout(result.rejected);
+      },
+      onConfirm: () => {
+        if (!loadoutCanStart(this.loadout)) {
+          this.paintLoadout(true);
+          return;
+        }
+        saveLoadout(this.loadout);
+        this.begin();
+      },
+      onBack: () => {
+        this.phase = "select";
+        this.showSelect();
+      },
     });
   }
 
@@ -121,7 +162,7 @@ export class DuelMode {
   }
 
   togglePause() {
-    if (this.phase === "select" || this.phase === "over") return;
+    if (this.phase === "select" || this.phase === "loadout" || this.phase === "over") return;
     const game = this.game;
     game.paused = !game.paused;
     if (game.paused) {
@@ -129,7 +170,7 @@ export class DuelMode {
         `<h2>Paused</h2><p>${this.scores[0]} – ${this.scores[1]} · first to 11, win by 2.</p>
          <div class="row-btns"><button type="button" class="text-btn gold" id="resume">Resume</button>
          <button type="button" class="text-btn ghost" id="quit">Menu</button></div>
-         <p>Hold Shoot and release in the green. F fake, C crossover, E steal, B block.</p>`,
+         <p>Hold Shoot and release in the green. ${skillKeyLegend() ? skillKeyLegend() + ". " : ""}E steals, B blocks, N dunks in close.</p>`,
         (root) => {
           root.querySelector("#resume").onclick = () => this.togglePause();
           root.querySelector("#quit").onclick = () => game.goMenu();
@@ -161,7 +202,7 @@ export class DuelMode {
 
   update(dt) {
     this.time += dt;
-    if (this.phase === "select") {
+    if (this.phase === "select" || this.phase === "loadout") {
       this.preview += dt / 0.95;
       const loop = this.preview % 2;
       const cursor = loop < 1 ? loop : 2 - loop;

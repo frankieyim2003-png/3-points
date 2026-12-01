@@ -196,9 +196,14 @@ html, body {
 }
 
 .pad-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-.skill-pad, .play-cluster { pointer-events: auto; display: grid; gap: 6px; }
-.skill-pad { grid-template-columns: repeat(4, 64px); }
-.play-cluster { grid-template-columns: repeat(4, 68px); justify-items: end; }
+.skill-pad, .play-cluster { pointer-events: auto; gap: 6px; }
+.skill-pad {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(4 * 64px + 3 * 6px);
+}
+.play-cluster { display: grid; grid-template-columns: repeat(4, 68px); justify-items: end; }
 .skill-pad button, .play-cluster button {
   touch-action: none;
   border: 2px solid rgba(255, 255, 255, 0.45);
@@ -206,6 +211,7 @@ html, body {
   color: white;
   border-radius: 12px;
   min-width: 64px;
+  width: 64px;
   min-height: 48px;
   height: 48px;
   font-size: 10px;
@@ -221,7 +227,7 @@ html, body {
   align-items: end;
 }
 
-.btn-cluster button, .btn-shoot, .text-btn, .icon-btn, .pcard, .tcard, .mode-btn {
+.btn-cluster button, .btn-shoot, .text-btn, .icon-btn, .pcard, .tcard, .mode-btn, .skill-card {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -269,9 +275,9 @@ html, body {
   .joystick { width: 96px; height: 96px; }
   .knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
   .touch-bar { gap: 6px; padding-left: 8px; padding-right: 8px; }
-  .skill-pad { grid-template-columns: repeat(4, 54px); gap: 4px; }
+  .skill-pad { max-width: calc(4 * 54px + 3 * 4px); gap: 4px; }
   .play-cluster { grid-template-columns: repeat(4, 54px); gap: 4px; }
-  .skill-pad button, .play-cluster button { min-width: 54px; min-height: 48px; height: 48px; }
+  .skill-pad button, .play-cluster button { min-width: 54px; width: 54px; min-height: 48px; height: 48px; }
   .play-cluster .btn-shoot,
   .play-cluster .btn-dunk { width: 74px; height: 74px; }
 }
@@ -467,6 +473,7 @@ html, body {
 }
 .text-btn.gold { background: var(--gold); color: #241804; flex: 1; }
 .text-btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.text-btn:disabled { opacity: 0.45; cursor: default; }
 
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (min-width: 980px) { .cards { grid-template-columns: 1fr 1fr 1fr; } }
@@ -506,6 +513,53 @@ html, body {
 .tag { font-size: 10px; letter-spacing: 0.08em; font-weight: 800; color: var(--green); }
 
 .section-label { margin: 12px 0 6px; font-size: 13px; letter-spacing: 0.12em; color: var(--gold); font-weight: 800; }
+
+.sheet.loadout-sheet { max-height: min(92dvh, 940px); }
+.loadout-count { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: var(--gold); }
+.loadout-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.loadout-note.warn { color: #ffb4bc; font-weight: 800; }
+.loadout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (min-width: 840px) { .loadout-grid { grid-template-columns: 1fr 1fr 1fr 1fr; } }
+@media (max-width: 720px) {
+  .sheet.loadout-sheet {
+    top: 0;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+  }
+}
+.skill-card {
+  text-align: left;
+  background: #182338;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 10px;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.skill-card.on { border-color: var(--gold); background: #24324a; }
+.skill-card.locked { opacity: 0.48; }
+.skill-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.skill-key {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-weight: 900;
+  font-size: 14px;
+}
+.skill-card.on .skill-key { background: var(--gold); color: #241804; border-color: var(--gold); }
+.skill-name { font-weight: 900; font-size: 16px; }
+.skill-blurb { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.pick-mark { font-size: 10px; letter-spacing: 0.08em; font-weight: 800; color: var(--muted); }
+.skill-card.on .pick-mark { color: var(--gold); }
 
 .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 700px) { .tgrid { grid-template-columns: 1fr; } }

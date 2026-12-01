@@ -4,7 +4,7 @@ import { markURL } from "./marks.js";
 import { spawnActor, updateActorVisual } from "./actors.js";
 import { arcPoints } from "./shots.js";
 import { dist2 } from "./math.js";
-import { celeName, offenseButtons, pressedOffense, startCele, tryDunk, trySkill } from "./moves.js";
+import { LOADOUT_MAX, applyLoadoutToggle, celeName, loadLoadout, loadoutCanStart, offenseButtons, pressedOffense, saveLoadout, skillKeyLegend, startCele, tryDunk, trySkill } from "./moves.js";
 import { outcomeLabel, tickMeter } from "./rating.js";
 import { clockString } from "./ui.js";
 import { wishFromCamera } from "./world.js";
@@ -90,8 +90,49 @@ export class MatchMode {
         this.awayId = id;
         this.showSelect();
       },
-      onStart: () => this.begin(),
+      onStart: () => this.openLoadout(),
       onBack: () => this.game.goMenu(),
+    });
+  }
+
+  openLoadout() {
+    this.phase = "loadout";
+    if (!this.loadout) this.loadout = loadLoadout();
+    this.paintLoadout();
+  }
+
+  paintLoadout(warn = false) {
+    const count = this.loadout.length;
+    const note =
+      count > LOADOUT_MAX
+        ? "Pick at most 4 skill moves."
+        : count === 0
+          ? "None equipped. You can still dunk, shoot, pass, switch, steal, and block."
+          : count >= LOADOUT_MAX
+            ? "Bag is full. Tap an equipped move to free a slot."
+            : "Tap a move to add or remove it. Fewer than 4 is fine.";
+    this.game.ui.showLoadout({
+      confirmLabel: "Jump ball",
+      selected: this.loadout,
+      note,
+      warn: warn || count > LOADOUT_MAX,
+      onToggle: (id) => {
+        const result = applyLoadoutToggle(this.loadout, id);
+        this.loadout = result.ids;
+        this.paintLoadout(result.rejected);
+      },
+      onConfirm: () => {
+        if (!loadoutCanStart(this.loadout)) {
+          this.paintLoadout(true);
+          return;
+        }
+        saveLoadout(this.loadout);
+        this.begin();
+      },
+      onBack: () => {
+        this.phase = "select";
+        this.showSelect();
+      },
     });
   }
 
@@ -155,14 +196,14 @@ export class MatchMode {
   }
 
   togglePause() {
-    if (this.phase === "select" || this.phase === "over") return;
+    if (this.phase === "select" || this.phase === "loadout" || this.phase === "over") return;
     const game = this.game;
     game.paused = !game.paused;
     if (game.paused) {
       game.ui.showOverlay(
         `<h2>Paused</h2>
          <p>${teamById(this.homeId).short} ${this.scores.home} · ${teamById(this.awayId).short} ${this.scores.away}</p>
-         <p>Hold Shoot, release in the green. Q passes. Tab switches the player you control. E steals, B blocks.</p>
+         <p>Hold Shoot, release in the green. Q passes. Tab switches the player you control. ${skillKeyLegend() ? skillKeyLegend() + ". " : ""}E steals, B blocks, N dunks in close.</p>
          <div class="row-btns"><button type="button" class="text-btn gold" id="resume">Resume</button>
          <button type="button" class="text-btn ghost" id="quit">Menu</button></div>`,
         (root) => {
@@ -205,7 +246,7 @@ export class MatchMode {
 
   update(dt) {
     this.time += dt;
-    if (this.phase === "select") {
+    if (this.phase === "select" || this.phase === "loadout") {
       this.game.world.frameCamera({ x: 22, y: 28, z: 78 }, { x: 0, y: 4, z: 47 }, dt, false);
       return;
     }

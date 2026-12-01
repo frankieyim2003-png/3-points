@@ -16,18 +16,98 @@ function handPoint(actor) {
 
 export const DUNK_RANGE = 6.2;
 
-export const SKILL_ORDER = ["pump", "cross", "spin", "hesi", "step", "behind", "euro", "legs"];
+/** Every skill the player can equip. Dunk, shoot, pass, switch, steal, and block are not in this list. */
+export const SKILL_MOVES = [
+  { id: "pump", name: "Fake", hud: "FAKE", label: "FAKE", key: "F", stamina: 7, cd: 0.65, blurb: "Pump the ball. A close defender may bite." },
+  { id: "cross", name: "Cross", hud: "CROSS", label: "CROSS", key: "C", stamina: 11, cd: 0.72, blurb: "Switch hands and burst to the side." },
+  { id: "spin", name: "Spin", hud: "SPIN", label: "SPIN", key: "V", stamina: 14, cd: 0.85, blurb: "Turn through contact toward the rim." },
+  { id: "hesi", name: "Hesi", hud: "HESI", label: "HESI", key: "H", stamina: 8, cd: 0.7, blurb: "Hesitate, then explode forward." },
+  { id: "step", name: "Step", hud: "STEP", label: "STEP BACK", key: "J", stamina: 10, cd: 0.75, blurb: "Step back and make room for a shot." },
+  { id: "behind", name: "Behind", hud: "BEHIND", label: "BEHIND", key: "X", stamina: 12, cd: 0.8, blurb: "Wrap the ball behind your back." },
+  { id: "euro", name: "Euro", hud: "EURO", label: "EURO", key: "U", stamina: 13, cd: 0.85, blurb: "A long stride that slips a contest." },
+  { id: "legs", name: "Legs", hud: "LEGS", label: "THRU LEGS", key: "T", stamina: 11, cd: 0.75, blurb: "Bounce the ball between your legs." },
+];
 
-const SKILL = {
-  pump: { stamina: 7, cd: 0.65, label: "FAKE" },
-  cross: { stamina: 11, cd: 0.72, label: "CROSS" },
-  spin: { stamina: 14, cd: 0.85, label: "SPIN" },
-  hesi: { stamina: 8, cd: 0.7, label: "HESI" },
-  step: { stamina: 10, cd: 0.75, label: "STEP BACK" },
-  behind: { stamina: 12, cd: 0.8, label: "BEHIND" },
-  euro: { stamina: 13, cd: 0.85, label: "EURO" },
-  legs: { stamina: 11, cd: 0.75, label: "THRU LEGS" },
-};
+export const SKILL_ORDER = SKILL_MOVES.map((move) => move.id);
+export const LOADOUT_MAX = 4;
+/** First visit: a small bag, not every move. */
+export const DEFAULT_LOADOUT = ["pump", "cross", "spin", "hesi"];
+
+const SKILL = Object.fromEntries(SKILL_MOVES.map((move) => [move.id, move]));
+const LOADOUT_KEY = "hoop-district-loadout";
+
+export function isSkillId(name) {
+  return Object.prototype.hasOwnProperty.call(SKILL, name);
+}
+
+/** Keep known ids, drop duplicates, and cap at four. Null means the stored value is unusable. */
+export function normalizeLoadout(raw) {
+  if (!Array.isArray(raw)) return null;
+  const ids = [];
+  for (const id of raw) {
+    if (typeof id !== "string" || !isSkillId(id) || ids.includes(id)) continue;
+    ids.push(id);
+    if (ids.length >= LOADOUT_MAX) break;
+  }
+  return ids;
+}
+
+export function loadLoadout() {
+  try {
+    const raw = localStorage.getItem(LOADOUT_KEY);
+    if (raw == null) return DEFAULT_LOADOUT.slice();
+    const ids = normalizeLoadout(JSON.parse(raw));
+    if (!ids) return DEFAULT_LOADOUT.slice();
+    return ids;
+  } catch {
+    return DEFAULT_LOADOUT.slice();
+  }
+}
+
+export function saveLoadout(ids) {
+  const clean = normalizeLoadout(ids);
+  const next = clean || DEFAULT_LOADOUT.slice();
+  try {
+    localStorage.setItem(LOADOUT_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode */
+  }
+  return next;
+}
+
+export function skillAllowed(name) {
+  return isSkillId(name) && loadLoadout().includes(name);
+}
+
+/** Add or remove one move. A fifth pick is rejected and the list stays unchanged. */
+export function applyLoadoutToggle(ids, id) {
+  const next = Array.isArray(ids) ? ids.slice() : [];
+  if (!isSkillId(id)) return { ids: next, rejected: true };
+  const index = next.indexOf(id);
+  if (index >= 0) {
+    next.splice(index, 1);
+    return { ids: next, rejected: false };
+  }
+  if (next.length >= LOADOUT_MAX) return { ids: next, rejected: true };
+  next.push(id);
+  return { ids: next, rejected: false };
+}
+
+export function loadoutCanStart(ids) {
+  if (!Array.isArray(ids) || ids.length > LOADOUT_MAX) return false;
+  return ids.every((id, index) => isSkillId(id) && ids.indexOf(id) === index);
+}
+
+export function equippedSkillMoves() {
+  const picked = new Set(loadLoadout());
+  return SKILL_MOVES.filter((move) => picked.has(move.id));
+}
+
+export function skillKeyLegend() {
+  return equippedSkillMoves()
+    .map((move) => `${move.key} ${move.hud.toLowerCase()}`)
+    .join(" · ");
+}
 
 export const CELEBRATIONS = [
   { id: "night", name: "Night Night", blurb: "Hands by the head. Lights out." },
@@ -202,7 +282,7 @@ export function tryDunk(actor, hoop, defender, rng = Math.random) {
 
 const OFFENSE_BTNS = [...SKILL_ORDER, "dunk"];
 
-/** Reads one offense button. Skills and dunks change the player; a far dunk does not. */
+/** Reads one offense button. Only the equipped skills fire. Dunk is separate from the loadout. */
 export function offenseButtons(actor, defender, input, hoop) {
   if (input.actions.dunk) {
     const dunk = tryDunk(actor, hoop, defender);
@@ -211,7 +291,7 @@ export function offenseButtons(actor, defender, input, hoop) {
     return { dunk: dunk.info, call: dunk.info.made ? "TAKE OFF" : "REJECTED", kind: dunk.info.made ? "gold" : "bad" };
   }
   for (const name of SKILL_ORDER) {
-    if (!input.actions[name]) continue;
+    if (!input.actions[name] || !skillAllowed(name)) continue;
     const r = trySkill(actor, defender, name);
     if (!r.ok) {
       const call = r.reason === "tired" ? "NO LEGS" : r.reason === "cd" ? "TOO SOON" : "NOT NOW";
@@ -223,5 +303,5 @@ export function offenseButtons(actor, defender, input, hoop) {
 }
 
 export function pressedOffense(input) {
-  return OFFENSE_BTNS.some((name) => input.actions[name]);
+  return OFFENSE_BTNS.some((name) => input.actions[name] && (name === "dunk" || skillAllowed(name)));
 }
