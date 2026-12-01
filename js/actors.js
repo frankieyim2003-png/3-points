@@ -256,7 +256,16 @@ export function spawnActor(world, player, team, pos, extras = {}) {
     open: 10,
     points: 0,
     holdT: 0,
-    cooldowns: { cross: 0, pump: 0, steal: 0, block: 0, pass: 0 },
+    cooldowns: { cross: 0, pump: 0, steal: 0, block: 0, pass: 0, skill: 0 },
+    cele: null,
+    celeT: 0,
+    lift: 0,
+    beatSteal: 0,
+    beatBlock: 0,
+    burstT: 0,
+    burstX: 0,
+    burstZ: 0,
+    hounded: false,
     speed: 12 + (player.speed / 100) * 12,
     drain: 1.18 - player.stam / 220,
   };
@@ -281,6 +290,15 @@ export function syncActor(actor) {
 export function updateActorVisual(actor, dt) {
   actor.animT += dt;
   syncActor(actor);
+  if (actor.state === "dunk") {
+    const p = Math.min(1, actor.stateT / 0.45);
+    actor.lift = Math.sin(p * Math.PI) * 2.7;
+  } else actor.lift = Math.max(0, (actor.lift || 0) - dt * 8);
+  actor.mesh.position.y = actor.lift || 0;
+  if (actor.cele) {
+    actor.celeT += dt;
+    if (actor.celeT > 1.2) actor.cele = null;
+  }
   const { legL, legR, armL, armR, torso } = actor.pivots;
   const moving = actor.moving > 0 && actor.frozen <= 0;
   const freq = actor.state === "dribble" ? 9 : 8;
@@ -293,20 +311,51 @@ export function updateActorVisual(actor, dt) {
   let arm = -0.15;
   if (actor.state === "gather") arm = -0.4 - Math.min(1, actor.stateT / 0.16) * 1.15;
   else if (actor.state === "shoot") arm = -1.7 + Math.min(1, actor.stateT / 0.25) * 0.35;
-  else if (actor.state === "fake") {
-    const k = actor.stateT < 0.16 ? actor.stateT / 0.16 : 1 - (actor.stateT - 0.16) / 0.26;
-    arm = -0.3 - Math.max(0, k) * 1.3;
-  } else if (actor.state === "block") arm = -2.35;
+  else if (actor.state === "fake" || actor.state === "hesi") {
+    const k = actor.stateT < 0.16 ? actor.stateT / 0.16 : 1 - (actor.stateT - 0.16) / 0.28;
+    arm = -0.25 - Math.max(0, k) * 1.25;
+  } else if (actor.state === "spin" || actor.state === "euro") arm = -0.8;
+  else if (actor.state === "step") arm = -0.35;
+  else if (actor.state === "behind" || actor.state === "legs" || actor.state === "cross") arm = -0.55;
+  else if (actor.state === "dunk") arm = -2.5;
+  else if (actor.state === "block") arm = -2.35;
   else if (actor.state === "steal") arm = -0.9;
   else if (actor.state === "stumble") arm = 0.4;
   else if (actor.state === "dribble") arm = -0.45 + Math.sin(actor.animT * 9) * 0.25;
   else if (actor.state === "run") arm = swing * 0.8;
 
-  if (actor.state === "block" || actor.state === "gather" || actor.state === "shoot" || actor.state === "fake") {
+  if (actor.cele === "night") {
+    armL.rotation.x = -2.4;
+    armR.rotation.x = -2.4;
+    armL.rotation.z = 0.9;
+    armR.rotation.z = -0.9;
+  } else if (actor.cele === "silencer") {
+    armR.rotation.x = -1.5;
+    armL.rotation.x = -0.2;
+    armR.rotation.z = -0.2;
+  } else if (actor.cele === "ice") {
+    armL.rotation.x = -0.6;
+    armR.rotation.x = -0.6;
+    armL.rotation.z = 1.1;
+    armR.rotation.z = -1.1;
+  } else if (actor.cele === "bow") {
+    torso.rotation.x = 0.7;
+    armL.rotation.x = 0.4;
+    armR.rotation.x = 0.4;
+  } else if (actor.cele === "roof") {
+    armL.rotation.x = -2.7;
+    armR.rotation.x = -2.7;
+    armL.rotation.z = 0.35;
+    armR.rotation.z = -0.35;
+  } else if (actor.cele === "heart") {
+    armR.rotation.x = -1.2;
+    armR.rotation.z = -0.4;
+    armL.rotation.x = -0.3;
+  } else if (actor.state === "block" || actor.state === "gather" || actor.state === "shoot" || actor.state === "fake" || actor.state === "dunk" || actor.state === "hesi") {
     armL.rotation.x = arm;
     armR.rotation.x = arm;
-    armL.rotation.z = 0.15;
-    armR.rotation.z = -0.15;
+    armL.rotation.z = actor.state === "dunk" ? 0.25 : 0.15;
+    armR.rotation.z = actor.state === "dunk" ? -0.25 : -0.15;
   } else {
     const ballArm = actor.handSide > 0 ? armR : armL;
     const offArm = actor.handSide > 0 ? armL : armR;
@@ -316,9 +365,14 @@ export function updateActorVisual(actor, dt) {
     armR.rotation.z = -0.08;
   }
 
-  if (actor.state === "cross") {
-    torso.rotation.z = actor.handSide * 0.18;
-  } else if (actor.stumble > 0) {
+  if (actor.state === "cross" || actor.state === "behind" || actor.state === "spin") {
+    torso.rotation.z = actor.handSide * (actor.state === "spin" ? 0.35 : 0.22);
+    torso.rotation.y = actor.state === "spin" ? actor.stateT * 6 : 0;
+  } else if (actor.cele !== "bow") {
+    torso.rotation.x *= 0.6;
+    torso.rotation.y *= 0.5;
+  }
+  if (actor.stumble > 0 && !actor.cele) {
     torso.rotation.z = Math.sin(actor.animT * 18) * 0.12;
   } else {
     torso.rotation.z *= 0.8;

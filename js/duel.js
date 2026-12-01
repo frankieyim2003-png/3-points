@@ -14,13 +14,12 @@ import {
   setLocomotion,
   tickBody,
   tryBlock,
-  tryCross,
-  tryPump,
   trySteal,
 } from "./actions.js";
 import { tickMeter } from "./rating.js";
 import { wishFromCamera } from "./world.js";
 import { outcomeLabel } from "./rating.js";
+import { celeName, offenseButtons, pressedOffense, startCele, trySkill } from "./moves.js";
 
 const HOOP = HOOPS[0];
 
@@ -226,14 +225,9 @@ export class DuelMode {
           game.ui.callout("HOLD IT", "info");
         } else this.launch(holder);
       }
-      if (input.actions.pump) {
-        const r = tryPump(holder, other);
-        if (r === "froze") game.ui.callout("BOUGHT IT", "gold");
-      }
-      if (input.actions.cross) {
-        const r = tryCross(holder, other);
-        if (r === "crossed") game.ui.callout("CROSSED", "info");
-      }
+      const extra = offenseButtons(holder, other, input, HOOP);
+      if (extra?.call) game.ui.callout(extra.call, extra.kind || "info");
+      if (extra?.dunk) this.launchDunk(holder, extra.dunk);
     } else {
       this.cpuOffense(cpu, human, dt);
     }
@@ -248,10 +242,11 @@ export class DuelMode {
         if (r === "stolen") this.turnover(other, "STOLEN");
         else if (r === "whiff") game.ui.callout("REACH", "bad");
       }
-      if (input.actions.block && (holder.gathering || holder.state === "shoot")) {
+      if (input.actions.block && (holder.gathering || holder.state === "shoot" || holder.state === "dunk")) {
         const r = tryBlock(other, holder, game.meter);
         if (r === "blocked") game.ui.callout("HANDS UP", "info");
       }
+      if (pressedOffense(input)) game.ui.callout("NEED THE BALL", "info");
     }
 
     if (game.meter.active) {
@@ -282,12 +277,11 @@ export class DuelMode {
     else target = { x: Math.sin(this.time * 0.8) * 2.2, z: HOOP.z + 5.2 };
     this.think -= dt;
     if (this.think <= 0) {
-      this.think = 0.55;
-      if (open < 4.6 && cpu.cooldowns.cross <= 0) {
-        const r = tryCross(cpu, human);
-        if (r === "crossed") this.game.ui.callout("CROSSED", "bad");
-      } else if (open < 5.4 && cpu.cooldowns.pump <= 0 && Math.random() < 0.55) {
-        tryPump(cpu, human);
+      this.think = 0.7;
+      if (open < 5.4) {
+        const mix = ["cross", "hesi", "spin", "step", "pump"];
+        const r = trySkill(cpu, human, mix[Math.floor(Math.random() * mix.length)]);
+        if (r.broke) this.game.ui.callout(r.broke, "bad");
       }
     }
     if (cpu.state !== "cross" && cpu.state !== "fake") moveToward(cpu, target, dt, open < 7);
@@ -296,18 +290,48 @@ export class DuelMode {
 
   cpuDefense(cpu, holder, dt) {
     const dist = Math.hypot(cpu.pos.x - holder.pos.x, cpu.pos.z - holder.pos.z);
-    const tx = holder.pos.x * 0.72;
-    const tz = holder.pos.z + (HOOP.z - holder.pos.z) * 0.32;
-    if (cpu.frozen <= 0 && cpu.state !== "block" && cpu.state !== "steal") moveToward(cpu, { x: tx, z: tz }, dt, dist > 7);
-    faceToward(cpu, holder.pos.x, holder.pos.z, dt, 10);
-    cpu.commitBlock = dist < 6;
-    if (this.game.meter.active && this.game.meter.shooter === holder && dist < 6.2 && cpu.cooldowns.block <= 0) {
-      const react = Math.max(0.28, 0.62 - cpu.data.defense * 0.004);
-      if (this.game.meter.cursor > react && this.game.meter.age > 0.18) tryBlock(cpu, holder, this.game.meter);
-    } else if (!holder.gathering && dist < 3.5 && cpu.cooldowns.steal <= 0 && this.think <= 0.2 && Math.random() < 0.5) {
+    const dx = HOOP.x - holder.pos.x;
+    const dz = HOOP.z - holder.pos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const gap = holder.gathering || holder.state === "dunk" ? 1.7 : 2.25;
+    const tx = holder.pos.x + (dx / len) * gap;
+    const tz = holder.pos.z + (dz / len) * gap;
+    holder.hounded = dist < 2.55;
+    if (cpu.frozen <= 0 && cpu.state !== "block" && cpu.state !== "steal" && cpu.stumble <= 0) {
+      moveToward(cpu, { x: tx, z: tz }, dt, dist > 4.2);
+    }
+    faceToward(cpu, holder.pos.x, holder.pos.z, dt, 11);
+    cpu.commitBlock = dist < 5.2;
+    const liveShot = this.game.meter.active && this.game.meter.shooter === holder;
+    if ((liveShot || holder.state === "dunk") && dist < 5.2 && cpu.cooldowns.block <= 0 && cpu.frozen <= 0) {
+      const react = Math.max(0.22, 0.5 - cpu.data.defense * 0.003);
+      if (!liveShot || (this.game.meter.cursor > react && this.game.meter.age > 0.16)) tryBlock(cpu, holder, this.game.meter);
+    } else if (!holder.gathering && holder.beatSteal <= 0 && dist < 3.7 && cpu.cooldowns.steal <= 0 && cpu.frozen <= 0 && Math.random() < 0.045 + cpu.data.defense * 0.0004) {
       const r = trySteal(cpu, holder, this.game.ball.pos);
       if (r === "stolen") this.turnover(cpu, "STOLEN");
     }
+  }
+
+  launchDunk(actor, info) {
+    if (!actor || this.phase !== "play") return;
+    this.phase = "flight";
+    this.game.ui.callout(info.made ? "SLAM" : "REJECTED", info.made ? "gold" : "bad");
+    if (info.made) {
+      this.game.ui.flash("gold");
+      this.game.audio.green();
+      this.game.world.shake(0.75);
+    }
+    this.game.ball.launch(
+      info.flight,
+      () => this.finishShot(actor, info),
+      (outcome) => {
+        if (outcome === "dunk") {
+          this.game.audio.swish();
+          this.game.audio.swell();
+          this.game.world.pulseHoop(HOOP, "green");
+        }
+      }
+    );
   }
 
   launch(actor) {
@@ -316,9 +340,10 @@ export class DuelMode {
     info.feet = { x: actor.pos.x, z: actor.pos.z };
     this.phase = "flight";
     const money = false;
-    if (info.grade === "green") {
-      this.game.ui.flash("green");
+    if (info.grade === "green" || info.outcome === "dunk") {
+      this.game.ui.flash(info.outcome === "dunk" ? "gold" : "green");
       this.game.audio.green();
+      this.game.world.shake(info.outcome === "dunk" ? 0.7 : 0.4);
     } else if (!info.made) this.game.ui.flash("bad");
     this.game.ui.callout(outcomeLabel(info.outcome, info.grade, money), info.grade === "green" ? "green" : info.made ? "info" : "bad");
     this.game.ball.launch(
@@ -351,10 +376,11 @@ export class DuelMode {
       return;
     }
     if (info.made) {
-      const pts = basketPoints(info.feet, HOOP);
+      const pts = info.outcome === "dunk" ? 2 : basketPoints(info.feet, HOOP);
       const idx = actor === this.players[0] ? 0 : 1;
       this.scores[idx] += pts;
-      this.game.ui.callout("+" + pts, "gold");
+      if (actor.isHuman) startCele(actor);
+      this.game.ui.callout(actor.isHuman ? celeName() : "+" + pts, "gold");
       if (duelOver(this.scores[0], this.scores[1])) {
         this.finish();
         return;

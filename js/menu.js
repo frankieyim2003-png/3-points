@@ -2,7 +2,7 @@ import { HOOPS, contestRacks } from "./courtgeom.js";
 import { playerById, teamOf } from "./data.js";
 import { spawnActor, updateActorVisual, releasePoint } from "./actors.js";
 import {
-  cpuAimOffset,
+  contestCpuOffset,
   greenHalfWidth,
   isMake,
   judgeTiming,
@@ -85,7 +85,7 @@ export class MenuMode {
       this.wait -= dt;
       if (this.wait <= 0) {
         const half = greenHalfWidth(player.shoot);
-        const target = clamp(0.5 + cpuAimOffset(player.shoot), 0.03, 0.97);
+        const target = clamp(0.5 + contestCpuOffset(player.shoot, false), 0.03, 0.97);
         startMeter(game.meter, this.actor, half, 1, target);
         this.actor.gathering = true;
         this.actor.state = "gather";

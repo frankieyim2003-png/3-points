@@ -2,6 +2,7 @@ import { markURL } from "./marks.js";
 import { formatHeight } from "./math.js";
 import { greenHalfWidth, windowLabel } from "./rating.js";
 import { roster, teamOf } from "./data.js";
+import { CELEBRATIONS, loadCele, saveCele } from "./moves.js";
 
 function paintTrack(track, half, cursor, grade) {
   if (!track) return;
@@ -62,6 +63,11 @@ export function createUI() {
           <div class="row"><span id="demo-name">Warming up</span><span class="tag" id="demo-tag">GREEN WINDOW</span></div>
           ${meterBlock("demo-meter")}
         </div>
+        <div class="cele-row">
+          <div class="section-label">YOUR CELEBRATION</div>
+          <div class="cele-picks">${CELEBRATIONS.map((c) => `<button type="button" class="cele ${c.id === loadCele() ? "on" : ""}" data-cele="${c.id}">${c.name}</button>`).join("")}</div>
+          <p class="cele-blurb" id="cele-blurb">${CELEBRATIONS.find((c) => c.id === loadCele()).blurb}</p>
+        </div>
         <div class="mode-list">
           <button type="button" class="mode-btn" data-mode="contest"><strong>3-Point Contest</strong><span>Five racks. Five balls. Last ball is worth 2. Then the CPU field.</span></button>
           <button type="button" class="mode-btn" data-mode="duel"><strong>1v1 to 11</strong><span>Half court. Win by 2. Shoot, fake, cross, block, steal. Same meter for both.</span></button>
@@ -70,6 +76,15 @@ export function createUI() {
       </div>`;
       menu.querySelectorAll("[data-mode]").forEach((btn) => {
         btn.addEventListener("click", () => onMode(btn.dataset.mode));
+      });
+      menu.querySelectorAll("[data-cele]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          saveCele(btn.dataset.cele);
+          menu.querySelectorAll("[data-cele]").forEach((el) => el.classList.toggle("on", el === btn));
+          const cele = CELEBRATIONS.find((c) => c.id === btn.dataset.cele);
+          const blurb = document.getElementById("cele-blurb");
+          if (blurb && cele) blurb.textContent = cele.blurb;
+        });
       });
     },
     paintDemo(player, cursor) {
@@ -234,7 +249,7 @@ export function createUI() {
         <div>YOU <span class="stam"><b id="d-stam-you"></b></span></div>
         <div><span class="stam"><b id="d-stam-cpu"></b></span> CPU</div>
       </div>
-      <div class="keys">WASD move · Hold SPACE shoot · F fake · C cross · E steal · B block</div>`;
+      <div class="keys">Hold SPACE shoot · N dunk · F fake · C cross · V spin · H hesi · J step · X behind · U euro · T legs · E steal · B block</div>`;
       hud.onclick = (e) => {
         const b = e.target.closest("[data-ui]");
         if (b) onUi(b.dataset.ui);
@@ -260,7 +275,7 @@ export function createUI() {
       </div>
       <div class="subhud"><div id="m-ctrl"></div><div id="m-poss"></div></div>
       <div id="m-banner" class="banner" hidden></div>
-      <div class="keys">WASD · Hold SPACE shoot · Q pass or call · Tab switch · E steal · B block</div>`;
+      <div class="keys">Hold SPACE shoot · N dunk · Q pass · Tab switch · skills F C V H J X U T · E steal · B block</div>`;
       hud.onclick = (e) => {
         const b = e.target.closest("[data-ui]");
         if (b) onUi(b.dataset.ui);
@@ -289,32 +304,50 @@ export function createUI() {
       hud.innerHTML = "";
     },
     mountTouch(kind) {
+      const skills = `
+        <div class="skill-pad">
+          <button type="button" data-btn="pump">FAKE</button>
+          <button type="button" data-btn="cross">CROSS</button>
+          <button type="button" data-btn="spin">SPIN</button>
+          <button type="button" data-btn="hesi">HESI</button>
+          <button type="button" data-btn="step">STEP</button>
+          <button type="button" data-btn="behind">BEHIND</button>
+          <button type="button" data-btn="euro">EURO</button>
+          <button type="button" data-btn="legs">LEGS</button>
+        </div>`;
       if (kind === "contest") {
         touch.innerHTML = `<div class="touch-bar contest-touch"><button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button></div>`;
         return;
       }
+      const joy = `<div class="joystick" id="joy"><div class="knob"></div></div>`;
       if (kind === "duel") {
         touch.innerHTML = `<div class="touch-bar">
-          <div class="joystick" id="joy"><div class="knob"></div></div>
-          <div class="btn-cluster">
-            <button type="button" data-btn="pump">FAKE</button>
-            <button type="button" data-btn="cross">CROSS</button>
-            <button type="button" data-btn="steal">STEAL</button>
-            <button type="button" data-btn="block">BLOCK</button>
-            <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+          ${joy}
+          <div class="pad-col">
+            ${skills}
+            <div class="play-cluster">
+              <button type="button" data-btn="steal">STEAL</button>
+              <button type="button" data-btn="block">BLOCK</button>
+              <button type="button" class="btn-dunk" data-btn="dunk">DUNK</button>
+              <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+            </div>
           </div>
         </div>`;
         return;
       }
       if (kind === "match") {
         touch.innerHTML = `<div class="touch-bar">
-          <div class="joystick" id="joy"><div class="knob"></div></div>
-          <div class="btn-cluster">
-            <button type="button" data-btn="pass">PASS</button>
-            <button type="button" data-btn="switch">SWITCH</button>
-            <button type="button" data-btn="steal">STEAL</button>
-            <button type="button" data-btn="block">BLOCK</button>
-            <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+          ${joy}
+          <div class="pad-col">
+            ${skills}
+            <div class="play-cluster">
+              <button type="button" data-btn="pass">PASS</button>
+              <button type="button" data-btn="switch">SWITCH</button>
+              <button type="button" data-btn="steal">STEAL</button>
+              <button type="button" data-btn="block">BLOCK</button>
+              <button type="button" class="btn-dunk" data-btn="dunk">DUNK</button>
+              <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+            </div>
           </div>
         </div>`;
         return;
