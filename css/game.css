@@ -154,6 +154,12 @@ html, body {
 
 #touch { position: absolute; inset: auto 0 0 0; z-index: 4; pointer-events: none; }
 #touch:empty { display: none; }
+#touch [data-btn],
+#touch #joy {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
 
 .touch-bar {
   display: flex;
@@ -230,7 +236,7 @@ html, body {
 .contest-touch { justify-content: flex-end; }
 .contest-touch .btn-shoot { width: 132px; height: 132px; }
 
-button.held { transform: scale(0.96); filter: brightness(1.15); }
+[data-btn].held { transform: scale(0.96); filter: brightness(1.15); }
 
 .icon-btn {
   pointer-events: auto;
