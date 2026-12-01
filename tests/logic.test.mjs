@@ -1,7 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { greenHalfWidth, judgeTiming, cpuAimOffset, contestCpuOffset, resolveOutcome, isMake } from "../js/rating.js";
-import { DUNK_RANGE, tryDunk, trySkill } from "../js/moves.js";
+import {
+  DEFAULT_LOADOUT,
+  DUNK_RANGE,
+  LOADOUT_MAX,
+  applyLoadoutToggle,
+  loadLoadout,
+  loadoutCanStart,
+  normalizeLoadout,
+  offenseButtons,
+  saveLoadout,
+  skillAllowed,
+  tryDunk,
+  trySkill,
+} from "../js/moves.js";
+
+const memoryStore = new Map();
+globalThis.localStorage = {
+  getItem(key) {
+    return memoryStore.has(key) ? memoryStore.get(key) : null;
+  },
+  setItem(key, value) {
+    memoryStore.set(key, String(value));
+  },
+  removeItem(key) {
+    memoryStore.delete(key);
+  },
+};
 import { HOOPS, isThreePoint, basketPoints, contestPoints, duelOver, contestRacks } from "../js/courtgeom.js";
 import { buildFlight, sampleFlight } from "../js/shots.js";
 
@@ -144,6 +170,73 @@ test("three-point geometry matches the painted line", () => {
     assert.equal(isThreePoint(spot, south), true, spot.name);
     assert.ok(Math.abs(spot.x) < 24.5);
   }
+});
+
+test("a skill loadout holds at most four moves and can be smaller", () => {
+  assert.deepEqual(
+    normalizeLoadout(["pump", "nope", "cross", "spin", "hesi", "step", "pump"]),
+    ["pump", "cross", "spin", "hesi"]
+  );
+  assert.deepEqual(normalizeLoadout([]), []);
+  assert.equal(normalizeLoadout("all"), null);
+  assert.equal(DEFAULT_LOADOUT.length, LOADOUT_MAX);
+  assert.equal(new Set(DEFAULT_LOADOUT).size, LOADOUT_MAX);
+  assert.equal(loadoutCanStart([]), true);
+  assert.equal(loadoutCanStart(["legs"]), true);
+  assert.equal(loadoutCanStart(["pump", "cross", "spin", "hesi", "step"]), false);
+  assert.equal(loadoutCanStart(["pump", "pump"]), false);
+  const full = ["pump", "cross", "spin", "hesi"];
+  const blocked = applyLoadoutToggle(full, "euro");
+  assert.equal(blocked.rejected, true);
+  assert.deepEqual(blocked.ids, full);
+  const removed = applyLoadoutToggle(full, "spin");
+  assert.deepEqual(removed.ids, ["pump", "cross", "hesi"]);
+  const added = applyLoadoutToggle(removed.ids, "euro");
+  assert.equal(added.rejected, false);
+  assert.deepEqual(added.ids, ["pump", "cross", "hesi", "euro"]);
+});
+
+test("only the saved loadout fires, and dunk stays available", () => {
+  localStorage.removeItem("hoop-district-loadout");
+  assert.deepEqual(loadLoadout(), DEFAULT_LOADOUT);
+  saveLoadout(["step", "euro"]);
+  assert.deepEqual(loadLoadout(), ["step", "euro"]);
+  assert.equal(skillAllowed("euro"), true);
+  assert.equal(skillAllowed("pump"), false);
+  assert.equal(skillAllowed("dunk"), false);
+  const actor = {
+    pos: { x: 0, z: 20 },
+    facing: 0,
+    handSide: 1,
+    stamina: 90,
+    gathering: false,
+    frozen: 0,
+    state: "idle",
+    stateT: 0,
+    data: { handle: 90, defense: 70 },
+    cooldowns: { skill: 0 },
+    beatSteal: 0,
+    boost: 0,
+  };
+  const hoop = { x: 0, z: 5.25, dir: 1 };
+  assert.equal(offenseButtons(actor, null, { actions: { pump: true } }, hoop), null);
+  assert.equal(actor.state, "idle");
+  assert.equal(offenseButtons(actor, null, { actions: { step: true } }, hoop).call, "STEP BACK");
+  saveLoadout([]);
+  assert.deepEqual(loadLoadout(), []);
+  const dunker = {
+    pos: { x: 1, z: 9 },
+    gathering: false,
+    frozen: 0,
+    state: "idle",
+    stamina: 80,
+    data: { style: "flat", handle: 80 },
+    cooldowns: {},
+    facing: 0,
+    handSide: 1,
+  };
+  assert.equal(offenseButtons(dunker, null, { actions: { dunk: true } }, hoop).call, "TAKE OFF");
+  assert.equal(offenseButtons(dunker, null, { actions: { cross: true } }, hoop), null);
 });
 
 test("shot flights reach the rim on a swish", () => {

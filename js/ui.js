@@ -2,7 +2,17 @@ import { markURL } from "./marks.js";
 import { formatHeight } from "./math.js";
 import { greenHalfWidth, windowLabel } from "./rating.js";
 import { roster, teamOf } from "./data.js";
-import { CELEBRATIONS, loadCele, saveCele } from "./moves.js";
+import { CELEBRATIONS, LOADOUT_MAX, SKILL_MOVES, equippedSkillMoves, loadCele, saveCele, skillKeyLegend } from "./moves.js";
+
+function duelKeyLine() {
+  const skills = skillKeyLegend();
+  return `Hold SPACE shoot · N dunk${skills ? " · " + skills : ""} · E steal · B block`;
+}
+
+function matchKeyLine() {
+  const skills = skillKeyLegend();
+  return `Hold SPACE shoot · N dunk · Q pass · Tab switch${skills ? " · " + skills : ""} · E steal · B block`;
+}
 
 function paintTrack(track, half, cursor, grade) {
   if (!track) return;
@@ -79,8 +89,8 @@ export function createUI() {
         </div>
         <div class="mode-list">
           <button type="button" class="mode-btn" data-mode="contest"><strong>3-Point Contest</strong><span>Five racks. Five balls. Last ball is worth 2. Then the CPU field.</span></button>
-          <button type="button" class="mode-btn" data-mode="duel"><strong>1v1 to 11</strong><span>Half court. Win by 2. Shoot, fake, cross, block, steal. Same meter for both.</span></button>
-          <button type="button" class="mode-btn" data-mode="match"><strong>Team Match</strong><span>5v5, four short quarters. You run the point. Arcade pace.</span></button>
+          <button type="button" class="mode-btn" data-mode="duel"><strong>1v1 to 11</strong><span>Half court. Win by 2. Pick up to four skill moves, then tip off.</span></button>
+          <button type="button" class="mode-btn" data-mode="match"><strong>Team Match</strong><span>5v5, four short quarters. Pick up to four skill moves, then jump ball.</span></button>
         </div>
       </div>`;
       menu.querySelectorAll("[data-mode]").forEach((btn) => {
@@ -143,7 +153,7 @@ export function createUI() {
           <div class="hint" id="sheet-caption"></div>
           <div class="row-btns">
             <button type="button" class="text-btn ghost" id="back">Menu</button>
-            <button type="button" class="text-btn gold" id="start">Tip off</button>
+            <button type="button" class="text-btn gold" id="start">Choose skills</button>
           </div>
         </div>
         <div class="section-label">YOU</div>
@@ -183,7 +193,7 @@ export function createUI() {
           <p>Four quarters, 45 seconds each. Bars show each player's green window.</p>
           <div class="row-btns">
             <button type="button" class="text-btn ghost" id="back">Menu</button>
-            <button type="button" class="text-btn gold" id="start">Jump ball</button>
+            <button type="button" class="text-btn gold" id="start">Choose skills</button>
           </div>
         </div>
         <div class="section-label">YOUR CLUB</div>
@@ -198,6 +208,45 @@ export function createUI() {
       });
       menu.querySelectorAll("#away-grid .tcard").forEach((el) => {
         el.onclick = () => onAway(el.dataset.id);
+      });
+    },
+    showLoadout({ confirmLabel, selected, note, warn, onToggle, onConfirm, onBack }) {
+      const count = selected.length;
+      const full = count >= LOADOUT_MAX;
+      const blocked = count > LOADOUT_MAX;
+      const prior = menu.querySelector(".loadout-sheet");
+      const scroll = prior ? prior.scrollTop : 0;
+      const cards = SKILL_MOVES.map((move) => {
+        const on = selected.includes(move.id);
+        const locked = full && !on;
+        return `<button type="button" class="skill-card${on ? " on" : ""}${locked ? " locked" : ""}" data-skill="${move.id}" aria-pressed="${on ? "true" : "false"}">
+          <span class="skill-top"><span class="skill-key">${move.key}</span><span class="pick-mark">${on ? "EQUIPPED" : locked ? "FULL" : "OPEN"}</span></span>
+          <span class="skill-name">${move.name}</span>
+          <span class="skill-blurb">${move.blurb}</span>
+        </button>`;
+      }).join("");
+      menu.innerHTML = `<div class="sheet loadout-sheet">
+        <div class="sheet-head">
+          <h2>Skill loadout</h2>
+          <p>Pick up to 4. Dunk, shoot, pass, switch, steal, and block always stay.</p>
+          <div class="loadout-count" id="loadout-count">${count} of ${LOADOUT_MAX} selected</div>
+          <p class="loadout-note${warn ? " warn" : ""}" id="loadout-note">${note || ""}</p>
+          <div class="row-btns">
+            <button type="button" class="text-btn ghost" id="back">Back</button>
+            <button type="button" class="text-btn gold" id="start"${blocked ? " disabled" : ""}>${confirmLabel}</button>
+          </div>
+        </div>
+        <div class="loadout-grid">${cards}</div>
+      </div>`;
+      const sheet = menu.querySelector(".loadout-sheet");
+      if (sheet) sheet.scrollTop = scroll;
+      menu.querySelector("#back").onclick = onBack;
+      menu.querySelector("#start").onclick = () => {
+        if (selected.length > LOADOUT_MAX) return;
+        onConfirm();
+      };
+      menu.querySelectorAll("[data-skill]").forEach((el) => {
+        el.onclick = () => onToggle(el.dataset.skill);
       });
     },
     clearMenu() {
@@ -258,7 +307,7 @@ export function createUI() {
         <div>YOU <span class="stam"><b id="d-stam-you"></b></span></div>
         <div><span class="stam"><b id="d-stam-cpu"></b></span> CPU</div>
       </div>
-      <div class="keys">Hold SPACE shoot · N dunk · F fake · C cross · V spin · H hesi · J step · X behind · U euro · T legs · E steal · B block</div>`;
+      <div class="keys">${duelKeyLine()}</div>`;
       hud.onclick = (e) => {
         const b = e.target.closest("[data-ui]");
         if (b) onUi(b.dataset.ui);
@@ -284,7 +333,7 @@ export function createUI() {
       </div>
       <div class="subhud"><div id="m-ctrl"></div><div id="m-poss"></div></div>
       <div id="m-banner" class="banner" hidden></div>
-      <div class="keys">Hold SPACE shoot · N dunk · Q pass · Tab switch · skills F C V H J X U T · E steal · B block</div>`;
+      <div class="keys">${matchKeyLine()}</div>`;
       hud.onclick = (e) => {
         const b = e.target.closest("[data-ui]");
         if (b) onUi(b.dataset.ui);
@@ -313,17 +362,12 @@ export function createUI() {
       hud.innerHTML = "";
     },
     mountTouch(kind) {
-      const skills = `
-        <div class="skill-pad">
-          <button type="button" data-btn="pump">FAKE</button>
-          <button type="button" data-btn="cross">CROSS</button>
-          <button type="button" data-btn="spin">SPIN</button>
-          <button type="button" data-btn="hesi">HESI</button>
-          <button type="button" data-btn="step">STEP</button>
-          <button type="button" data-btn="behind">BEHIND</button>
-          <button type="button" data-btn="euro">EURO</button>
-          <button type="button" data-btn="legs">LEGS</button>
-        </div>`;
+      const equipped = equippedSkillMoves();
+      const skills = equipped.length
+        ? `<div class="skill-pad">${equipped
+            .map((move) => `<button type="button" data-btn="${move.id}">${move.hud}</button>`)
+            .join("")}</div>`
+        : "";
       if (kind === "contest") {
         touch.innerHTML = `<div class="touch-bar contest-touch"><button type="button" class="btn-shoot" data-btn="shoot"><span class="ico">${ballIcon()}</span>SHOOT</button></div>`;
         return;

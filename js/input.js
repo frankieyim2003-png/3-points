@@ -6,6 +6,8 @@ touchstart/touchend, which fire when the finger actually goes down and up.
 Mouse and pen keep using pointer events.
 */
 
+import { isSkillId, skillAllowed } from "./moves.js";
+
 const MOVE_KEYS = {
   KeyW: [0, 1],
   KeyS: [0, -1],
@@ -145,7 +147,10 @@ function controlFromElement(el) {
     }
     keys.add(e.code);
     if (e.code === "Space") keyShoot = true;
-    if (ACTION_KEYS[e.code]) pressAction(ACTION_KEYS[e.code]);
+    if (ACTION_KEYS[e.code]) {
+      const name = ACTION_KEYS[e.code];
+      if (!isSkillId(name) || skillAllowed(name)) pressAction(name);
+    }
     recomputeMove();
     recomputeShoot();
   });
