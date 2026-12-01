@@ -448,6 +448,17 @@ export class DuelMode {
       cpuStam: Math.round(this.players[1].stamina),
       note,
     });
+    const you = this.players[0].data.name.split(" ")[0];
+    const cpu = this.players[1].data.name.split(" ")[0];
+    this.game.world.setBoard?.({
+      left: you,
+      leftScore: this.scores[0],
+      right: cpu,
+      rightScore: this.scores[1],
+      mid: "1v1",
+      clock: note,
+      sub: "HOOP DISTRICT",
+    });
   }
 
   syncMeter() {

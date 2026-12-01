@@ -1,10 +1,11 @@
 :root {
   color-scheme: dark;
-  --bg: #07101c;
-  --panel: rgba(10, 16, 28, 0.94);
+  --bg: #07090e;
+  --panel: rgba(8, 14, 18, 0.94);
   --ink: #f4f7fb;
   --muted: #b7c4d6;
-  --gold: #f0c14a;
+  --gold: #e8c56a;
+  --teal: #1aa6a0;
   --green: #3dff9a;
   --line: rgba(255, 255, 255, 0.14);
   --safe-b: env(safe-area-inset-bottom);
@@ -104,10 +105,11 @@ html, body {
 
 .meter-track {
   position: relative;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(6, 10, 18, 0.82);
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(#1a222c, #0c1218);
+  border: 2px solid rgba(232, 197, 106, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(26, 166, 160, 0.35);
   overflow: hidden;
 }
 
@@ -238,6 +240,8 @@ html, body {
   letter-spacing: 0.06em;
 }
 
+.ico { display: block; width: 22px; height: 22px; margin: 0 auto 2px; }
+.ico svg { width: 100%; height: 100%; display: block; }
 .play-cluster .btn-shoot,
 .play-cluster .btn-dunk,
 .btn-cluster .btn-shoot,
@@ -293,10 +297,11 @@ html, body {
 }
 
 .scoreblock, .rackblock, .teamchip {
-  background: rgba(8, 12, 22, 0.72);
-  border: 1px solid var(--line);
+  background: rgba(6, 14, 18, 0.82);
+  border: 1px solid rgba(26, 166, 160, 0.45);
   border-radius: 14px;
   padding: 8px 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
 
 .scoreblock .label, .tiny-label {
@@ -365,6 +370,17 @@ html, body {
   pointer-events: none;
 }
 
+.brand-mark {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #0c3e46;
+  color: #e8c56a;
+  border: 2px solid #1aa6a0;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
 .brand h1 {
   margin: 0;
   font-size: clamp(40px, 8vw, 72px);

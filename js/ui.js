@@ -14,7 +14,7 @@ function paintTrack(track, half, cursor, grade) {
   yellow.style.width = yHalf * 200 + "%";
   green.style.left = (0.5 - half) * 100 + "%";
   green.style.width = Math.max(1.2, half * 200) + "%";
-  green.textContent = half >= 0.09 ? "GREEN" : "";
+  green.textContent = half >= 0.09 ? "PERFECT" : "";
   needle.style.left = cursor * 100 + "%";
   needle.style.background = grade === "green" ? "#b8ffd0" : grade === "near" ? "#ffe08a" : grade === "bad" || grade === "off" ? "#ff8d96" : "#fff";
 }
@@ -30,6 +30,14 @@ function card(player, selected) {
     <span class="mini" aria-hidden="true"><i style="left:${(0.5 - half) * 100}%;width:${half * 200}%"></i></span>
     <span class="tag">${windowLabel(half)}</span>
   </button>`;
+}
+
+function ballIcon() {
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 16h24M16 4v24M8 8c4 3 6 5 6 8s-2 6-6 8M24 8c-4 3-6 5-6 8s2 6 6 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+}
+
+function hoopIcon() {
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="5" width="20" height="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 19h16M10 19c1 6 4 8 6 8s5-2 6-8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>`;
 }
 
 function meterBlock(id) {
@@ -56,6 +64,7 @@ export function createUI() {
     showHome(onMode) {
       menu.innerHTML = `<div class="home-ui">
         <div class="brand">
+          <div class="brand-mark">HD</div>
           <h1>HOOP<br>DISTRICT</h1>
           <p>A fictional arcade. Original players and clubs — no real leagues.</p>
         </div>
@@ -316,7 +325,7 @@ export function createUI() {
           <button type="button" data-btn="legs">LEGS</button>
         </div>`;
       if (kind === "contest") {
-        touch.innerHTML = `<div class="touch-bar contest-touch"><button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button></div>`;
+        touch.innerHTML = `<div class="touch-bar contest-touch"><button type="button" class="btn-shoot" data-btn="shoot"><span class="ico">${ballIcon()}</span>SHOOT</button></div>`;
         return;
       }
       const joy = `<div class="joystick" id="joy"><div class="knob"></div></div>`;
@@ -328,8 +337,8 @@ export function createUI() {
             <div class="play-cluster">
               <button type="button" data-btn="steal">STEAL</button>
               <button type="button" data-btn="block">BLOCK</button>
-              <button type="button" class="btn-dunk" data-btn="dunk">DUNK</button>
-              <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+              <button type="button" class="btn-dunk" data-btn="dunk"><span class="ico">${hoopIcon()}</span>DUNK</button>
+              <button type="button" class="btn-shoot" data-btn="shoot"><span class="ico">${ballIcon()}</span>SHOOT</button>
             </div>
           </div>
         </div>`;
@@ -345,8 +354,8 @@ export function createUI() {
               <button type="button" data-btn="switch">SWITCH</button>
               <button type="button" data-btn="steal">STEAL</button>
               <button type="button" data-btn="block">BLOCK</button>
-              <button type="button" class="btn-dunk" data-btn="dunk">DUNK</button>
-              <button type="button" class="btn-shoot" data-btn="shoot">SHOOT</button>
+              <button type="button" class="btn-dunk" data-btn="dunk"><span class="ico">${hoopIcon()}</span>DUNK</button>
+              <button type="button" class="btn-shoot" data-btn="shoot"><span class="ico">${ballIcon()}</span>SHOOT</button>
             </div>
           </div>
         </div>`;

@@ -518,6 +518,15 @@ export class ContestMode {
       fieldHtml: `<div class="me"><span>You</span><span>${this.score}</span></div>${names}`,
       skip: !!this.cpuTurn,
     });
+    this.game.world.setBoard?.({
+      left: "YOU",
+      leftScore: this.score,
+      right: "RACK",
+      rightScore: Math.min(5, this.rack + 1),
+      mid: "HD",
+      clock: RACKS[rack].name.split(" ")[0],
+      sub: "HOOP DISTRICT",
+    });
   }
 
   syncMeter() {

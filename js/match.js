@@ -660,6 +660,15 @@ export class MatchMode {
       poss: this.game.ball.holder ? (this.game.ball.holder.side === "home" ? "YOUR BALL" : "THEIR BALL") : "",
       banner: this.banner,
     });
+    this.game.world.setBoard?.({
+      left: home.short,
+      leftScore: this.scores.home,
+      right: away.short,
+      rightScore: this.scores.away,
+      mid: q,
+      clock: clockString(this.qClock),
+      sub: "SHOT " + Math.max(0, Math.ceil(this.sClock)),
+    });
   }
 
   syncMeter() {

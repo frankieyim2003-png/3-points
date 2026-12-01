@@ -2,6 +2,111 @@ import * as THREE from "three";
 import { ARC_R, CORNER, COURT_L, COURT_W, HOOPS } from "./courtgeom.js";
 import { paintMark } from "./marks.js";
 
+function crowdTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#10131a";
+  g.fillRect(0, 0, 256, 128);
+  const colors = ["#16343a", "#3a2226", "#1c3048", "#2c2616", "#14281f", "#0e1218", "#4a3820", "#243044", "#5a3030"];
+  for (let y = 3; y < 128; y += 6) {
+    for (let x = 2; x < 256; x += 5) {
+      g.fillStyle = colors[(x * 3 + y * 7) % colors.length];
+      g.fillRect(x, y, 3, 4);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeScoreboard(scene) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 280;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(12, 5.2), mat);
+  face.position.z = 0.22;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 5.2), mat);
+  back.rotation.y = Math.PI;
+  back.position.z = -0.22;
+  const group = new THREE.Group();
+  group.add(face);
+  group.add(back);
+  const shell = new THREE.Mesh(
+    new THREE.BoxGeometry(12.5, 5.6, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x12161c, metalness: 0.45, roughness: 0.4 })
+  );
+  group.add(shell);
+  group.position.set(0, 27, COURT_L / 2);
+  scene.add(group);
+  const ctx = canvas.getContext("2d");
+  function paint(info) {
+    ctx.fillStyle = "#10151c";
+    ctx.fillRect(0, 0, 640, 280);
+    ctx.strokeStyle = "#1aa6a0";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 624, 264);
+    ctx.fillStyle = "#e8c56a";
+    ctx.font = "700 28px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(info.left || "HOME", 150, 70);
+    ctx.fillText(info.right || "AWAY", 490, 70);
+    ctx.fillStyle = "#f4f7fb";
+    ctx.font = "900 84px Arial Black, Impact, sans-serif";
+    ctx.fillText(String(info.leftScore ?? 0), 150, 175);
+    ctx.fillText(String(info.rightScore ?? 0), 490, 175);
+    ctx.fillStyle = "#1aa6a0";
+    ctx.font = "800 36px Arial, sans-serif";
+    ctx.fillText(info.mid || "HD", 320, 90);
+    ctx.fillStyle = "#f4efe2";
+    ctx.font = "800 42px Arial, sans-serif";
+    ctx.fillText(info.clock || "HOOP DISTRICT", 320, 175);
+    ctx.fillStyle = "#8aa";
+    ctx.font = "700 22px Arial, sans-serif";
+    ctx.fillText(info.sub || "", 320, 230);
+    tex.needsUpdate = true;
+  }
+  paint({});
+  return { paint };
+}
+
+function addBeams(scene) {
+  const spots = [
+    [0, 28, 0xfff4dd],
+    [-14, 18, 0xd7fff8],
+    [14, 18, 0xfff4dd],
+    [-14, 70, 0xffe7c4],
+    [14, 70, 0xd7fff8],
+    [0, 58, 0xfff6e4],
+  ];
+  for (const [x, z, color] of spots) {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(3.2, 26, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.09,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    cone.position.set(x, 34, z);
+    scene.add(cone);
+    const spot = new THREE.SpotLight(color, 18, 90, 0.5, 0.55, 1);
+    spot.position.set(x, 38, z);
+    spot.target.position.set(x * 0.15, 0, z);
+    scene.add(spot);
+    scene.add(spot.target);
+  }
+}
+
 function woodTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -29,17 +134,37 @@ function woodTexture() {
   return tex;
 }
 
+function hdPlateTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 80;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0c3e46";
+  g.fillRect(0, 0, 128, 80);
+  g.strokeStyle = "#e8c56a";
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, 116, 68);
+  g.fillStyle = "#f4efe2";
+  g.font = "900 42px Arial Black, Impact, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("HD", 64, 42);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function logoTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 256;
   const g = c.getContext("2d");
   g.clearRect(0, 0, 256, 256);
-  g.fillStyle = "#17356b";
+  g.fillStyle = "#0c3e46";
   g.beginPath();
   g.arc(128, 128, 118, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = "#e3b341";
+  g.strokeStyle = "#e8c56a";
   g.lineWidth = 10;
   g.beginPath();
   g.arc(128, 128, 100, 0, Math.PI * 2);
@@ -49,7 +174,7 @@ function logoTexture() {
   g.beginPath();
   g.arc(128, 150, 46, Math.PI * 1.15, Math.PI * 1.85);
   g.stroke();
-  g.fillStyle = "#e3b341";
+  g.fillStyle = "#e8c56a";
   g.fillRect(122, 78, 12, 28);
   g.font = "900 54px Arial Black, Impact, sans-serif";
   g.fillStyle = "#f6f1e4";
@@ -137,6 +262,14 @@ function buildHoop(scene, hoop, materials) {
   brace.position.set(0, 10.05, (hoop.z + boardZ) / 2);
   group.add(brace);
 
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.7),
+    new THREE.MeshBasicMaterial({ map: hdPlateTexture() })
+  );
+  plate.position.set(0.9, 7.2, poleZ + hoop.dir * 0.22);
+  if (hoop.dir < 0) plate.rotation.y = Math.PI;
+  group.add(plate);
+
   scene.add(group);
   return { spec: hoop, group, rim, net, pulse: 0, flash: 0 };
 }
@@ -148,21 +281,21 @@ export function createWorld(canvas) {
     alpha: false,
     powerPreference: "high-performance",
   });
-  renderer.setClearColor(0x07101c, 1);
+  renderer.setClearColor(0x04060c, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07101c);
-  scene.fog = new THREE.Fog(0x07101c, 70, 175);
+  scene.background = new THREE.Color(0x04060c);
+  scene.fog = new THREE.Fog(0x04060c, 78, 190);
 
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 380);
   camera.position.set(16, 26, 72);
 
-  const hemi = new THREE.HemisphereLight(0xc9d8ff, 0x6a4630, 0.9);
+  const hemi = new THREE.HemisphereLight(0xb7c9dc, 0x3a2418, 0.55);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.55);
   sun.position.set(28, 46, 24);
@@ -189,7 +322,7 @@ export function createWorld(canvas) {
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(COURT_W, COURT_L),
-    new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.72, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.34, metalness: 0.18 })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, COURT_L / 2);
@@ -197,7 +330,7 @@ export function createWorld(canvas) {
   scene.add(floor);
 
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.55 });
-  const paintMat = new THREE.MeshStandardMaterial({ color: 0xc9965a, roughness: 0.8 });
+  const paintMat = new THREE.MeshStandardMaterial({ color: 0x0e6f78, roughness: 0.42, metalness: 0.08 });
 
   const half = COURT_W / 2;
   addLine(scene, lineMat, -half, 0, half, 0, 0.18);
@@ -241,14 +374,11 @@ export function createWorld(canvas) {
   logo.position.set(0, 0.04, COURT_L / 2);
   scene.add(logo);
 
-  const rowColors = [0x16233b, 0x1d3154, 0x243e68, 0x1a2948];
+  const crowdMat = new THREE.MeshStandardMaterial({ map: crowdTexture(), roughness: 0.9 });
   function bleachers(sign) {
-    for (let i = 0; i < 4; i++) {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(7.2, 2.6, 108),
-        new THREE.MeshStandardMaterial({ color: rowColors[i], roughness: 0.92 })
-      );
-      box.position.set(sign * (32 + i * 6.6), 1.3 + i * 2.15, COURT_L / 2);
+    for (let i = 0; i < 6; i++) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.3, 112), crowdMat);
+      box.position.set(sign * (31 + i * 5.8), 1.15 + i * 2.05, COURT_L / 2);
       box.castShadow = true;
       box.receiveShadow = true;
       scene.add(box);
@@ -257,16 +387,14 @@ export function createWorld(canvas) {
   bleachers(1);
   bleachers(-1);
   for (let end = 0; end < 2; end++) {
-    const z = end === 0 ? -14 : COURT_L + 14;
-    for (let i = 0; i < 3; i++) {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(78, 2.4, 7),
-        new THREE.MeshStandardMaterial({ color: rowColors[i], roughness: 0.92 })
-      );
-      box.position.set(0, 1.2 + i * 2.1, z + (end === 0 ? -1 : 1) * i * 6);
+    const z = end === 0 ? -16 : COURT_L + 16;
+    for (let i = 0; i < 4; i++) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(86, 2.2, 6.2), crowdMat);
+      box.position.set(0, 1.1 + i * 1.95, z + (end === 0 ? -1 : 1) * i * 5.4);
       scene.add(box);
     }
   }
+  addBeams(scene);
 
   const materials = {
     pole: new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.55, roughness: 0.35 }),
@@ -298,6 +426,7 @@ export function createWorld(canvas) {
   };
 
   const hoops = HOOPS.map((h) => buildHoop(scene, h, materials));
+  const board = makeScoreboard(scene);
 
   const look = new THREE.Vector3(0, 5, 40);
   const world = {
@@ -347,6 +476,9 @@ export function createWorld(canvas) {
       sun.target.position.set(look.x, 0, look.z);
       if (sx || sy) camera.position.x += sx;
       if (sy) camera.position.y += sy;
+    },
+    setBoard(info) {
+      board.paint(info || {});
     },
     shake(amount) {
       world.shakeT = 0.18;
