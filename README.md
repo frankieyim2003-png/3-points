@@ -18,9 +18,11 @@ Any static file server works. Opening `index.html` directly will not, because th
 
 **Shot meter (every mode):** hold Shoot — Space, the left mouse button on the court, or the Shoot button — and release inside the green window. A higher shooting rating makes that window wider. A perfect release flashes green and is usually a swish. Slightly off rattles or banks. A bad release is short, long, or an airball.
 
-**Desktop:** WASD or arrow keys to move. Space shoots. F pump-fakes. C crosses. E steals. B blocks. Q passes (or calls for the ball). Tab switches the player you control. Esc pauses.
+**Desktop:** WASD or arrow keys to move. Hold Space to shoot, release in the green. N dunks, only within a few feet of the rim (otherwise it says TOO FAR). F pump-fake, C crossover, V spin, H hesitation, J step-back, X behind-the-back, U euro, T between-the-legs. E steals. B blocks. Q passes. Tab switches player. Esc pauses.
 
-**Phone:** use the joystick and the large buttons. Nothing depends on hover. Hold Shoot, then release in the green. The buttons are sized for thumbs in mobile Safari.
+**Phone:** joystick plus the large buttons. Nothing depends on hover. Hold Shoot (the gold button) and release in the green — the press starts on finger-down. Dunk is the orange button and only works in close. Skill buttons are the grid above Shoot. Pick a celebration on the main menu; it plays after your makes.
+
+**3-point contest CPU:** even the best fictional shooters miss. A higher rating still hits more, including on money balls, but nobody runs a perfect card.
 
 ## Modes
 

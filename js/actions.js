@@ -14,26 +14,27 @@ import { buildFlight } from "./shots.js";
 import { releasePoint } from "./actors.js";
 
 const LOCO = new Set(["idle", "dribble", "run"]);
+const BUSY_MOVE = new Set(["gather", "shoot", "fake", "cross", "spin", "hesi", "step", "behind", "euro", "legs", "dunk"]);
 
 export function tickBody(actor, dt) {
   const cd = actor.cooldowns;
-  cd.cross = Math.max(0, cd.cross - dt);
-  cd.pump = Math.max(0, cd.pump - dt);
-  cd.steal = Math.max(0, cd.steal - dt);
-  cd.block = Math.max(0, cd.block - dt);
-  cd.pass = Math.max(0, cd.pass - dt);
+  for (const key of Object.keys(cd)) cd[key] = Math.max(0, (cd[key] || 0) - dt);
   actor.frozen = Math.max(0, actor.frozen - dt);
   actor.stumble = Math.max(0, actor.stumble - dt);
   actor.boost = Math.max(0, actor.boost - dt);
+  actor.beatSteal = Math.max(0, (actor.beatSteal || 0) - dt);
+  actor.beatBlock = Math.max(0, (actor.beatBlock || 0) - dt);
+  if (actor.burstT > 0) {
+    actor.burstT = Math.max(0, actor.burstT - dt);
+    actor.pos.x += (actor.burstX || 0) * dt;
+    actor.pos.z += (actor.burstZ || 0) * dt;
+  }
   actor.stateT += dt;
   const busy = !LOCO.has(actor.state);
   const regen = busy ? 1.5 : actor.moving ? 0 : 14;
   actor.stamina = clamp(actor.stamina + regen * dt, 0, 100);
-  if (actor.state === "shoot" && actor.stateT > 0.48) actor.state = "idle";
-  if (actor.state === "fake" && actor.stateT > 0.42) actor.state = "idle";
-  if (actor.state === "cross" && actor.stateT > 0.32) actor.state = "idle";
-  if (actor.state === "block" && actor.stateT > 0.5) actor.state = "idle";
-  if (actor.state === "steal" && actor.stateT > 0.36) actor.state = "idle";
+  const hold = { shoot: 0.48, fake: 0.42, cross: 0.34, spin: 0.48, hesi: 0.4, step: 0.38, behind: 0.36, euro: 0.5, legs: 0.34, dunk: 0.62, block: 0.5, steal: 0.36 };
+  if (hold[actor.state] && actor.stateT > hold[actor.state]) actor.state = "idle";
 }
 
 export function setLocomotion(actor, hasBall) {
@@ -95,34 +96,35 @@ export function applyMove(actor, wishX, wishZ, dt, sprint) {
     return;
   }
   const mag = Math.hypot(wishX, wishZ);
-  if (mag < 0.06 || actor.state === "gather" || actor.state === "shoot") {
+  if (mag < 0.06 || BUSY_MOVE.has(actor.state)) {
     if (actor.state !== "gather" && actor.state !== "shoot") actor.moving = 0;
     else actor.moving = 0;
     return;
   }
   const nx = wishX / mag;
   const nz = wishZ / mag;
-  const tired = actor.stamina < 16 ? 0.58 : actor.stamina < 36 ? 0.8 : 1;
+  const tired = actor.stamina < 16 ? 0.58 : actor.stamina < 36 ? 0.82 : 1;
   const stumble = actor.stumble > 0 ? 0.4 : 1;
-  const boost = actor.boost > 0 ? 1.18 : 1;
-  const sp = (sprint && actor.stamina > 6 ? 1.2 : 1) * tired * stumble * boost;
+  const boost = actor.boost > 0 ? 1.16 : 1;
+  const contact = actor.hounded ? 0.78 : 1;
+  const sp = (sprint && actor.stamina > 6 ? 1.18 : 1) * tired * stumble * boost * contact;
   const step = Math.min(mag, 1);
   actor.pos.x += nx * actor.speed * sp * dt * step;
   actor.pos.z += nz * actor.speed * sp * dt * step;
   actor.moving = 1;
-  actor.stamina = Math.max(0, actor.stamina - dt * (sprint ? 12 : 5.5) * actor.drain);
+  actor.stamina = Math.max(0, actor.stamina - dt * (sprint ? 14 : 4.2) * actor.drain);
 }
 
 export function defenderContest(shooter, opponents) {
-  let hands = false;
+  let tight = false;
   let close = false;
   for (const d of opponents) {
     const dist = dist2(d.pos, shooter.pos);
-    if (dist < 6.4) close = true;
-    if (dist < 5.2 && (d.state === "block" || d.frozen > 0)) hands = true;
+    if (dist < 5.5) close = true;
+    if (dist < 3.3 || (dist < 4.6 && (d.state === "block" || d.commitBlock))) tight = true;
   }
-  if (hands) return 0.56;
-  if (close) return 0.78;
+  if (tight) return 0.5;
+  if (close) return 0.72;
   return 1;
 }
 
@@ -138,7 +140,7 @@ export function shotWindow(actor, opponents, hoop) {
 export function beginGather(actor, meter, opponents, hoop) {
   if (meter.active) return false;
   if (actor.frozen > 0 || actor.stumble > 0) return false;
-  if (actor.state === "fake" || actor.state === "cross") return false;
+  if (BUSY_MOVE.has(actor.state) && actor.state !== "gather") return false;
   const { half, dist } = shotWindow(actor, opponents, hoop);
   const cpuTarget = actor.isHuman ? null : clamp(0.5 + cpuAimOffset(actor.data.shoot), 0.03, 0.97);
   startMeter(meter, actor, half, 1, cpuTarget);
@@ -233,9 +235,9 @@ export function trySteal(defender, holder, ballPos, rng = Math.random) {
   defender.state = "steal";
   defender.stateT = 0;
   const dist = Math.hypot(defender.pos.x - ballPos.x, defender.pos.z - ballPos.z);
-  if (dist > 3.25) return "whiff";
-  if (holder.state === "cross") return "whiff";
-  const chance = clamp(0.2 + (defender.data.defense - holder.data.handle) * 0.012 + (holder.gathering ? -0.08 : 0), 0.06, 0.62);
+  if (dist > 3.7) return "whiff";
+  if (holder.beatSteal > 0 || holder.state === "cross" || holder.state === "spin" || holder.state === "behind") return "whiff";
+  const chance = clamp(0.28 + (defender.data.defense - holder.data.handle) * 0.011 + (holder.gathering ? -0.06 : 0), 0.08, 0.58);
   if (rng() < chance) return "stolen";
   defender.stumble = 0.28;
   return "whiff";
@@ -250,10 +252,11 @@ export function tryBlock(defender, shooter, meter, rng = Math.random) {
   if (!shooter) return "whiff";
   const dist = dist2(defender.pos, shooter.pos);
   const live = (meter.active && meter.shooter === shooter) || shooter.state === "shoot" || shooter.state === "gather";
-  if (!live || dist > 5.8) return "whiff";
-  const skill = (defender.data.defense - shooter.data.shoot) / 140;
-  const timing = meter.active ? (1 - Math.min(1, Math.abs(meter.cursor - 0.5) * 3.2)) * 0.28 : 0.08;
-  const chance = clamp(0.16 + skill + timing + (dist < 3.3 ? 0.14 : 0), 0.05, 0.7);
+  if (!live || dist > 5.4) return "whiff";
+  if (shooter.beatBlock > 0) return "contest";
+  const skill = (defender.data.defense - shooter.data.shoot) / 130;
+  const timing = meter.active ? (1 - Math.min(1, Math.abs(meter.cursor - 0.5) * 3.2)) * 0.26 : 0.1;
+  const chance = clamp(0.2 + skill + timing + (dist < 3.1 ? 0.16 : 0), 0.08, 0.62);
   if (rng() < chance) {
     shooter.swatted = true;
     return "blocked";

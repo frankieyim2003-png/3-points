@@ -2,7 +2,7 @@ import { HOOPS, contestRacks } from "./courtgeom.js";
 import { playerById, teamOf } from "./data.js";
 import { spawnActor, updateActorVisual, releasePoint } from "./actors.js";
 import {
-  cpuAimOffset,
+  contestCpuOffset,
   greenHalfWidth,
   isMake,
   judgeTiming,
@@ -36,7 +36,7 @@ export class MenuMode {
     game.ui.hideOverlay();
     game.ui.showHome((mode) => this.pick(mode));
     this.spawn();
-    game.world.frameCamera({ x: 16, y: 13, z: SPOT.z + 20 }, { x: HOOP.x, y: 8, z: HOOP.z }, 1, true);
+    game.world.frameCamera({ x: SPOT.x + 7.2, y: 5.5, z: SPOT.z - 9 }, { x: SPOT.x, y: 4.6, z: SPOT.z }, 1, true);
   }
 
   exit() {
@@ -85,7 +85,7 @@ export class MenuMode {
       this.wait -= dt;
       if (this.wait <= 0) {
         const half = greenHalfWidth(player.shoot);
-        const target = clamp(0.5 + cpuAimOffset(player.shoot), 0.03, 0.97);
+        const target = clamp(0.5 + contestCpuOffset(player.shoot, false), 0.03, 0.97);
         startMeter(game.meter, this.actor, half, 1, target);
         this.actor.gathering = true;
         this.actor.state = "gather";
@@ -142,8 +142,8 @@ export class MenuMode {
     game.ball.update(dt);
     const s = this.actor.pos;
     game.world.frameCamera(
-      { x: s.x + 12, y: 12, z: s.z + 20 },
-      { x: HOOP.x, y: 8, z: HOOP.z },
+      { x: s.x + 6.4, y: 5.3, z: s.z - 8.2 },
+      { x: s.x - 0.2, y: 4.5, z: s.z + 0.4 },
       dt,
       false
     );

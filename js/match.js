@@ -4,6 +4,7 @@ import { markURL } from "./marks.js";
 import { spawnActor, updateActorVisual } from "./actors.js";
 import { arcPoints } from "./shots.js";
 import { dist2 } from "./math.js";
+import { celeName, offenseButtons, pressedOffense, startCele, tryDunk, trySkill } from "./moves.js";
 import { outcomeLabel, tickMeter } from "./rating.js";
 import { clockString } from "./ui.js";
 import { wishFromCamera } from "./world.js";
@@ -23,6 +24,7 @@ import {
   trySteal,
 } from "./actions.js";
 
+const DUNK_IN = 5.4;
 const QUARTER = 45;
 const OT = 30;
 const SHOT = 18;
@@ -277,6 +279,10 @@ export class MatchMode {
         } else this.launch(user, hoop);
       }
       if (input.actions.pass) this.pass(user, wish);
+      const nearestD = defense.slice().sort((a, b) => dist2(a.pos, user.pos) - dist2(b.pos, user.pos))[0];
+      const extra = offenseButtons(user, nearestD, input, hoop);
+      if (extra?.call) game.ui.callout(extra.call, extra.kind || "info");
+      if (extra?.dunk) this.launchDunk(user, extra.dunk, hoop);
       user.holdT += dt;
     } else if (user.side === holder.side) {
       applyMove(user, wish.x, wish.z, dt, input.sprint);
@@ -288,10 +294,11 @@ export class MatchMode {
         const r = trySteal(user, holder, ball.pos);
         if (r === "stolen") this.liveBall(user, "STOLEN");
       }
-      if (input.actions.block && holder.gathering) {
+      if (input.actions.block && (holder.gathering || holder.state === "dunk")) {
         const r = tryBlock(user, holder, game.meter);
         if (r === "blocked") game.ui.callout("HANDS UP", "info");
       }
+      if (pressedOffense(input)) game.ui.callout("NEED THE BALL", "info");
     }
 
     const spot = slots(hoop);
@@ -306,7 +313,7 @@ export class MatchMode {
       const dx = hoop.x - man.pos.x;
       const dz = hoop.z - man.pos.z;
       const len = Math.hypot(dx, dz) || 1;
-      const gap = man === holder ? 2.7 : 3.5;
+      const gap = man === holder ? 2.05 : 3.1;
       const target = { x: man.pos.x + (dx / len) * gap, z: man.pos.z + (dz / len) * gap };
       if (a.frozen <= 0 && a.state !== "block" && a.state !== "steal") moveToward(a, target, dt, dist2(a.pos, man.pos) > 8);
       faceToward(a, man.pos.x, man.pos.z, dt, 6);
@@ -349,9 +356,22 @@ export class MatchMode {
     const want3 = rating >= 84 && d > 20.5 && d < 26.5 && open > 6.5;
     const wantMid = d > 9 && d < 18 && open > 5.5 && rating >= 68;
     const wantLay = d < 6.2 && open > 2.2;
+    if (d < DUNK_IN && open > 2.2 && Math.random() < 0.018) {
+      const rimDef = this.foes(holder)
+        .slice()
+        .sort((a, b) => dist2(a.pos, holder.pos) - dist2(b.pos, holder.pos))[0];
+      const attempt = tryDunk(holder, hoop, rimDef);
+      if (attempt.ok) {
+        this.launchDunk(holder, attempt.info, hoop);
+        return;
+      }
+    }
     if (want3 || wantMid || wantLay || (urgent && open > 3.5 && d < 28)) {
       beginGather(holder, this.game.meter, this.foes(holder), hoop);
       return;
+    }
+    if (open < 4.4 && (holder.cooldowns.skill || 0) <= 0 && Math.random() < 0.012) {
+      trySkill(holder, this.foes(holder)[0], ["cross", "hesi", "spin", "step"][Math.floor(Math.random() * 4)]);
     }
     if ((open < 4.2 || urgent) && holder.cooldowns.pass <= 0) {
       const mate = this.bestMate(holder, null);
@@ -377,11 +397,13 @@ export class MatchMode {
       }
     }
     if (!nearest || nearest === this.controlled) return;
-    nearest.commitBlock = best < 6;
-    if (this.game.meter.active && this.game.meter.shooter === holder && best < 6 && nearest.cooldowns.block <= 0) {
-      const react = Math.max(0.3, 0.66 - nearest.data.defense * 0.004);
-      if (this.game.meter.cursor > react && this.game.meter.age > 0.16) tryBlock(nearest, holder, this.game.meter);
-    } else if (!holder.gathering && best < 3.1 && nearest.cooldowns.steal <= 0 && Math.random() < dt * 1.4) {
+    holder.hounded = best < 2.6;
+    nearest.commitBlock = best < 5;
+    const liveShot = this.game.meter.active && this.game.meter.shooter === holder;
+    if ((liveShot || holder.state === "dunk") && best < 5.1 && nearest.cooldowns.block <= 0 && nearest.frozen <= 0) {
+      const react = Math.max(0.24, 0.52 - nearest.data.defense * 0.003);
+      if (!liveShot || (this.game.meter.cursor > react && this.game.meter.age > 0.15)) tryBlock(nearest, holder, this.game.meter);
+    } else if (!holder.gathering && holder.beatSteal <= 0 && best < 3.6 && nearest.cooldowns.steal <= 0 && nearest.frozen <= 0 && Math.random() < dt * 1.8) {
       const r = trySteal(nearest, holder, this.game.ball.pos);
       if (r === "stolen") this.liveBall(nearest, "STOLEN");
     }
@@ -442,6 +464,29 @@ export class MatchMode {
     );
   }
 
+  launchDunk(actor, info, hoop) {
+    if (this.phase !== "play" || !actor) return;
+    this.phase = "flight";
+    this.game.ui.callout(info.made ? "SLAM" : "REJECTED", info.made ? "gold" : "bad");
+    if (info.made) {
+      this.game.ui.flash("gold");
+      this.game.audio.green();
+      this.game.world.shake(0.75);
+    }
+    info.side = actor.side;
+    this.game.ball.launch(
+      info.flight,
+      () => this.finishShot(actor, info, hoop),
+      (outcome) => {
+        if (outcome === "dunk") {
+          this.game.audio.swish();
+          this.game.audio.swell();
+          this.game.world.pulseHoop(hoop, "green");
+        }
+      }
+    );
+  }
+
   launch(actor, hoop) {
     if (this.phase !== "play" || !actor) return;
     const info = fireShot(actor, this.game.meter, hoop);
@@ -485,11 +530,15 @@ export class MatchMode {
       return;
     }
     if (info.made) {
-      const pts = basketPoints(info.feet, hoop);
+      const pts = info.outcome === "dunk" ? 2 : basketPoints(info.feet, hoop);
       this.scores[info.side] += pts;
-      if (actor.side === "home" && actor === this.controlled) this.userPoints += pts;
+      const humanMake = actor.side === "home" && actor === this.controlled;
+      if (humanMake) {
+        this.userPoints += pts;
+        startCele(actor);
+      }
       actor.points += pts;
-      this.game.ui.callout("+" + pts, "gold");
+      this.game.ui.callout(humanMake ? celeName() : info.outcome === "dunk" ? "SLAM" : "+" + pts, "gold");
       if (this.ot >= 2) {
         this.finish();
         return;
@@ -610,6 +659,15 @@ export class MatchMode {
       control: user ? `${user.data.name} · SHOT ${user.data.shoot} · STA ${Math.round(user.stamina)}` : "",
       poss: this.game.ball.holder ? (this.game.ball.holder.side === "home" ? "YOUR BALL" : "THEIR BALL") : "",
       banner: this.banner,
+    });
+    this.game.world.setBoard?.({
+      left: home.short,
+      leftScore: this.scores.home,
+      right: away.short,
+      rightScore: this.scores.away,
+      mid: q,
+      clock: clockString(this.qClock),
+      sub: "SHOT " + Math.max(0, Math.ceil(this.sClock)),
     });
   }
 

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { HOOPS, contestPoints, contestRacks } from "./courtgeom.js";
 import { playerById, playersByShot, teamOf } from "./data.js";
 import {
-  cpuAimOffset,
+  contestCpuOffset,
   greenHalfWidth,
   hideMeter,
   isMake,
@@ -15,6 +15,7 @@ import {
 import { buildFlight } from "./shots.js";
 import { releasePoint, spawnActor, updateActorVisual } from "./actors.js";
 import { clamp } from "./math.js";
+import { startCele, celeName } from "./moves.js";
 
 const HOOP = HOOPS[0];
 const RACKS = contestRacks(HOOP);
@@ -272,7 +273,9 @@ export class ContestMode {
       if (auto || input.shootPressed || input.shootHeld) {
         const half = greenHalfWidth(this.actor.data.shoot);
         const speed = this.ballIndex === 4 ? 1.15 : 1;
-        const cpuTarget = auto ? clamp(0.5 + cpuAimOffset(this.actor.data.shoot), 0.03, 0.97) : null;
+        const cpuTarget = auto
+          ? clamp(0.5 + contestCpuOffset(this.actor.data.shoot, this.ballIndex === 4), 0.03, 0.97)
+          : null;
         startMeter(game.meter, this.actor, half, speed, cpuTarget);
         game.meter.name = this.actor.data.name;
         game.meter.rating = this.actor.data.shoot;
@@ -326,6 +329,10 @@ export class ContestMode {
       game.audio.green();
     } else if (!made) game.ui.flash("bad");
     game.ui.callout(outcomeLabel(outcome, grade, money), grade === "green" ? (money ? "gold" : "green") : made ? "info" : "bad");
+    if (!this.cpuTurn && grade === "green") {
+      startCele(this.actor);
+      game.world.shake(0.45);
+    }
     game.ball.setMoney(money);
     game.ball.launch(
       flight,
@@ -440,7 +447,7 @@ export class ContestMode {
       for (let r = fromRack; r < 5; r++) {
         const startB = r === fromRack ? fromBall : 0;
         for (let b = startB; b < 5; b++) {
-          const cursor = clamp(0.5 + cpuAimOffset(this.cpus[i].shoot), 0.02, 0.98);
+          const cursor = clamp(0.5 + contestCpuOffset(this.cpus[i].shoot, b === 4), 0.02, 0.98);
           const grade = judgeTiming(cursor, greenHalfWidth(this.cpus[i].shoot));
           const outcome = resolveOutcome(grade, cursor - 0.5, 24);
           const pts = contestPoints(b, isMake(outcome));
@@ -510,6 +517,15 @@ export class ContestMode {
       money: this.ballIndex === 4 && this.rack < 5,
       fieldHtml: `<div class="me"><span>You</span><span>${this.score}</span></div>${names}`,
       skip: !!this.cpuTurn,
+    });
+    this.game.world.setBoard?.({
+      left: "YOU",
+      leftScore: this.score,
+      right: "RACK",
+      rightScore: Math.min(5, this.rack + 1),
+      mid: "HD",
+      clock: RACKS[rack].name.split(" ")[0],
+      sub: "HOOP DISTRICT",
     });
   }
 

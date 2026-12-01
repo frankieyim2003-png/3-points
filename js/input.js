@@ -20,6 +20,13 @@ const MOVE_KEYS = {
 const ACTION_KEYS = {
   KeyF: "pump",
   KeyC: "cross",
+  KeyV: "spin",
+  KeyH: "hesi",
+  KeyJ: "step",
+  KeyX: "behind",
+  KeyU: "euro",
+  KeyT: "legs",
+  KeyN: "dunk",
   KeyB: "block",
   KeyE: "steal",
   KeyQ: "pass",
