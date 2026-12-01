@@ -24,13 +24,26 @@ export function judgeTiming(cursor, half) {
   return "bad";
 }
 
-/** Where a CPU aims on the same bar. Better shooters sit closer to 0.5. */
+/** Where a CPU aims on the same bar during live play. Better shooters sit closer to 0.5. */
 export function cpuAimOffset(rating, rng = Math.random) {
   const t = clamp((rating - 50) / 48, 0, 1);
-  // Elites cluster on the center of the bar. Weaker shooters wander well outside a razor window.
   const spread = 0.36 - t * 0.318;
   const n = (rng() + rng() + rng() - 1.5) / 1.5;
   return n * spread;
+}
+
+/**
+ * 3-point contest CPU aim. Stars are clearly better than weak shooters,
+ * but even a 98 misses racks. A green is still almost a make, so the miss
+ * has to come from the release, not from rigged makes.
+ */
+export function contestCpuOffset(rating, money = false, rng = Math.random) {
+  const t = clamp((rating - 50) / 48, 0, 1);
+  const spread = (0.7 - t * 0.18) * (money ? 1.14 : 1);
+  const n = (rng() + rng() + rng() - 1.5) / 1.5;
+  const rushP = (0.46 - t * 0.2) * (money ? 1.2 : 1);
+  const rush = rng() < rushP ? (rng() < 0.5 ? -1 : 1) * (0.18 + rng() * 0.2) : 0;
+  return n * spread + rush;
 }
 
 /**
@@ -74,11 +87,12 @@ export function resolveOutcome(grade, timing, dist, rng = Math.random) {
 }
 
 export function isMake(outcome) {
-  return outcome === "swish" || outcome === "rim-in" || outcome === "bank";
+  return outcome === "swish" || outcome === "rim-in" || outcome === "bank" || outcome === "dunk";
 }
 
 export function outcomeLabel(outcome, grade, money = false) {
   if (outcome === "blocked") return "BLOCKED";
+  if (outcome === "dunk") return "SLAM";
   if (grade === "green" && isMake(outcome)) return money ? "MONEY GREEN" : "GREEN";
   if (outcome === "swish") return money ? "MONEY" : "SWISH";
   if (outcome === "bank") return "BANK";
@@ -138,7 +152,7 @@ export function hideMeter(meter) {
 /** Returns 'cpu-release' when an AI shooter lands on its chosen spot. */
 export function tickMeter(meter, dt) {
   if (!meter.active) return null;
-  const sweep = 0.95 / (meter.speed || 1);
+  const sweep = 1.08 / (meter.speed || 1);
   const prev = meter.cursor;
   let next = prev + meter.dir * (dt / sweep);
   let crossed = false;

@@ -75,7 +75,7 @@ html, body {
 #meter {
   position: absolute;
   left: 50%;
-  bottom: calc(168px + var(--safe-b));
+  bottom: calc(248px + var(--safe-b));
   transform: translateX(-50%);
   width: min(560px, 92vw);
   z-index: 4;
@@ -193,6 +193,23 @@ html, body {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
+.pad-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.skill-pad, .play-cluster { pointer-events: auto; display: grid; gap: 6px; }
+.skill-pad { grid-template-columns: repeat(4, 64px); }
+.play-cluster { grid-template-columns: repeat(4, 68px); justify-items: end; }
+.skill-pad button, .play-cluster button {
+  touch-action: none;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(16, 24, 40, 0.82);
+  color: white;
+  border-radius: 12px;
+  min-width: 64px;
+  min-height: 48px;
+  height: 48px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
 .btn-cluster {
   pointer-events: auto;
   display: grid;
@@ -221,20 +238,39 @@ html, body {
   letter-spacing: 0.06em;
 }
 
+.play-cluster .btn-shoot,
+.play-cluster .btn-dunk,
 .btn-cluster .btn-shoot,
 .btn-shoot {
-  width: 108px;
-  height: 108px;
-  grid-column: 2 / 4;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
   justify-self: end;
   background: radial-gradient(circle at 40% 35%, #ffe7a6, #e39b2b 46%, #a86512);
   color: #2a1600;
   border-color: #fff1c4;
-  font-size: 16px;
+  font-size: 15px;
+}
+.play-cluster .btn-dunk,
+.btn-dunk {
+  background: radial-gradient(circle at 40% 35%, #ffd0a8, #e25a16 50%, #8a2e12);
+  color: #2a0c00;
+  border-color: #ffd8bf;
 }
 
 .contest-touch { justify-content: flex-end; }
 .contest-touch .btn-shoot { width: 132px; height: 132px; }
+
+@media (max-width: 720px) {
+  .joystick { width: 96px; height: 96px; }
+  .knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  .touch-bar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .skill-pad { grid-template-columns: repeat(4, 54px); gap: 4px; }
+  .play-cluster { grid-template-columns: repeat(4, 54px); gap: 4px; }
+  .skill-pad button, .play-cluster button { min-width: 54px; min-height: 48px; height: 48px; }
+  .play-cluster .btn-shoot,
+  .play-cluster .btn-dunk { width: 74px; height: 74px; }
+}
 
 [data-btn].held { transform: scale(0.96); filter: brightness(1.15); }
 
@@ -352,6 +388,20 @@ html, body {
 .demo-card .row { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 6px; }
 .demo-card .tag { color: var(--gold); font-size: 12px; letter-spacing: 0.08em; }
 
+.cele-row { pointer-events: auto; max-width: 920px; }
+.cele-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cele {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(8, 12, 22, 0.8);
+  color: white;
+  font-weight: 800;
+}
+.cele.on { border-color: var(--gold); color: var(--gold); }
+.cele-blurb { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .mode-list { pointer-events: auto; display: grid; gap: 10px; }
 
 @media (min-width: 860px) {

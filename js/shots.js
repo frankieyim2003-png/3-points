@@ -15,19 +15,21 @@ export function arcPoints(a, b, height, n) {
   return pts;
 }
 
-function arcHeight(style) {
-  if (style === "high-arc") return 7.4;
-  if (style === "flat") return 4.6;
-  if (style === "quick") return 5.5;
-  if (style === "soft") return 6.6;
-  return 6.1;
+function arcHeight(style, travel) {
+  let base = 6.1;
+  if (style === "high-arc") base = 7.4;
+  else if (style === "flat") base = 4.6;
+  else if (style === "quick") base = 5.5;
+  else if (style === "soft") base = 6.6;
+  return base + Math.min(28, travel) * 0.05;
 }
 
 export function buildFlight(from, hoop, outcome, style = "normal", side = 1) {
   const rim = { x: hoop.x, y: 10, z: hoop.z };
   const boardZ = hoop.z - hoop.dir * 1.28;
-  const h = arcHeight(style);
   const hand = { x: from.x, y: from.y, z: from.z };
+  const travel = dist2(hand, { x: hoop.x, y: 0, z: hoop.z });
+  const h = arcHeight(style, travel);
   let keys = [];
   let rimIndex = 0;
 
@@ -86,6 +88,12 @@ export function buildFlight(from, hoop, outcome, style = "normal", side = 1) {
     rimIndex = -1;
     const land = { x: over.x + side * 0.6, y: 0.4, z: boardZ - hoop.dir * 2.6 };
     keys = [...arc, land, { x: land.x, y: 1.1, z: land.z - hoop.dir * 0.4 }];
+  } else if (outcome === "dunk") {
+    const up = { x: rim.x, y: 11.35, z: rim.z + hoop.dir * 0.35 };
+    const through = { x: rim.x, y: 8.15, z: rim.z };
+    const floor = { x: rim.x + hoop.dir * 0.55, y: 0.4, z: rim.z + hoop.dir * 1.1 };
+    keys = [hand, up, { x: rim.x, y: 10.05, z: rim.z }, through, floor, { x: floor.x, y: 1.3, z: floor.z + hoop.dir * 0.35 }];
+    rimIndex = 2;
   } else if (outcome === "air-side") {
     const land = { x: rim.x + side * 5.2, y: 0.4, z: rim.z + hoop.dir * 2.2 };
     keys = arcPoints(hand, land, h * 0.75, 10);
@@ -105,7 +113,7 @@ export function buildFlight(from, hoop, outcome, style = "normal", side = 1) {
 
   const distance = dist2(hand, rim);
   const duration =
-    outcome === "blocked" ? 0.42 : Math.max(0.48, 0.5 + Math.min(distance, 32) / 46);
+    outcome === "blocked" ? 0.42 : outcome === "dunk" ? 0.62 : Math.max(0.52, 0.58 + Math.min(distance, 32) / 38);
 
   return {
     keys,

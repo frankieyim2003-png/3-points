@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { greenHalfWidth, judgeTiming, cpuAimOffset, resolveOutcome, isMake } from "../js/rating.js";
+import { greenHalfWidth, judgeTiming, cpuAimOffset, contestCpuOffset, resolveOutcome, isMake } from "../js/rating.js";
+import { DUNK_RANGE, tryDunk, trySkill } from "../js/moves.js";
 import { HOOPS, isThreePoint, basketPoints, contestPoints, duelOver, contestRacks } from "../js/courtgeom.js";
 import { buildFlight, sampleFlight } from "../js/shots.js";
 
@@ -45,6 +46,70 @@ test("cpu aims land in the green far more often for elites", () => {
   assert.ok(elite > 0.8, `elite green rate ${elite}`);
   assert.ok(big < 0.28, `low green rate ${big}`);
   assert.ok(elite - big > 0.55, `gap ${elite - big}`);
+});
+
+test("contest CPU stars miss and still beat weak shooters", () => {
+  function rates(rating) {
+    let greens = 0;
+    let makes = 0;
+    const n = 600;
+    let seed = rating * 97 + 3;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const half = greenHalfWidth(rating);
+    for (let i = 0; i < n; i++) {
+      const money = i % 5 === 4;
+      const cursor = Math.min(0.98, Math.max(0.02, 0.5 + contestCpuOffset(rating, money, rng)));
+      const grade = judgeTiming(cursor, half);
+      if (grade === "green") greens += 1;
+      if (isMake(resolveOutcome(grade, cursor - 0.5, 24, rng))) makes += 1;
+    }
+    return { green: greens / n, make: makes / n };
+  }
+  const star = rates(98);
+  const weak = rates(51);
+  assert.ok(star.green < 0.78, `star green ${star.green}`);
+  assert.ok(star.green > 0.35, `star green ${star.green}`);
+  assert.ok(star.make < 0.84, `star make ${star.make}`);
+  assert.ok(star.make > weak.make + 0.2, `star ${star.make} weak ${weak.make}`);
+  assert.ok(weak.make < 0.45, `weak make ${weak.make}`);
+});
+
+test("dunk only starts inside the restricted range", () => {
+  const hoop = { x: 0, z: 5.25, dir: 1 };
+  const far = { pos: { x: 0, z: 30 }, gathering: false, frozen: 0, state: "idle", stamina: 80, data: { style: "normal" }, cooldowns: {} };
+  const close = { pos: { x: 1, z: 9 }, gathering: false, frozen: 0, state: "idle", stamina: 80, data: { style: "flat", handle: 80 }, cooldowns: {}, facing: 0, handSide: 1 };
+  assert.equal(tryDunk(far, hoop, null).reason, "far");
+  assert.equal(far.pos.z, 30);
+  const dunk = tryDunk(close, hoop, null, () => 0.99);
+  assert.equal(dunk.ok, true);
+  assert.equal(dunk.info.outcome, "dunk");
+  assert.ok(Math.hypot(close.pos.x - hoop.x, close.pos.z - hoop.z) <= DUNK_RANGE);
+});
+
+test("a spin actually moves the ball handler", () => {
+  const actor = {
+    pos: { x: 0, z: 20 },
+    facing: 0,
+    handSide: 1,
+    stamina: 90,
+    gathering: false,
+    frozen: 0,
+    state: "idle",
+    stateT: 0,
+    data: { handle: 90, defense: 70 },
+    cooldowns: { skill: 0 },
+    beatSteal: 0,
+    boost: 0,
+  };
+  const before = actor.pos.z;
+  const r = trySkill(actor, null, "spin", () => 0.5);
+  assert.equal(r.ok, true);
+  assert.ok(actor.burstT > 0);
+  actor.pos.z += actor.burstZ * actor.burstT;
+  assert.ok(actor.pos.z !== before);
 });
 
 test("a green release is almost always a make", () => {
